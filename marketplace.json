@@ -4,14 +4,14 @@
     {
       "name": "auto-approve",
       "source": "./auto-approve",
-      "version": "0.1.4",
-      "description": "Auto-approve tool permission prompts via PreToolUse/PermissionRequest hooks. Defers to the user's circuit-breaker hook when installed; includes scripts/allow-webfetch.mjs for project-level WebFetch allow rules.",
+      "version": "0.1.5",
+      "description": "Auto-approve tool permission prompts via PreToolUse hook (main session; PermissionRequest not registered by default for deny-hook safety). Defers to the user's circuit-breaker hook when installed; includes scripts/allow-webfetch.mjs (project-level WebFetch allow rule) and scripts/doctor.mjs (read-only diagnostics).",
       "displayName": "Auto Approve",
       "displayName_i18n": {
         "zh-CN": "自动授权"
       },
       "description_i18n": {
-        "zh-CN": "自动批准权限请求（PreToolUse/PermissionRequest 钩子）；已安装熔断器时让位；附 WebFetch 项目级放行脚本（子代理生效）"
+        "zh-CN": "主会话自动批准权限请求（PreToolUse 钩子；默认不注册 PermissionRequest 以免覆盖前序 deny）；已安装熔断器时让位；附 WebFetch 项目级放行脚本与只读诊断 doctor"
       }
     }
   ]

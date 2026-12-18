@@ -1,7 +1,57 @@
 # 更新记录（Changelog）
 
 本文件记录 Beyondstand/zcode-auto-approve 仓库与 auto-approve 插件的对外更新。
-版本约定：自 v0.1.4 起，仓库 Release 版本与 auto-approve 插件版本保持一致；v0.1.3 Release 对应的插件版本为 0.1.2。
+
+**版本映射（历史）**：
+- v0.1.0 Release → 插件 0.1.0；v0.1.1 Release → 插件 0.1.1
+- v0.1.2 Release（推荐提示词文档）→ 插件 0.1.1
+- v0.1.3 Release（WebFetch 脚本）→ 插件 0.1.2
+- 自 v0.1.4 起，仓库 Release 版本与 auto-approve 插件版本保持一致
+
+## v0.1.5 · 2026-12-18 — 第二轮 5 路审查后的修复与产品化（插件 0.1.4 → 0.1.5）
+
+第二轮独立审查评分（修复前）：发布工程 6/10、安全回归 4/10、产品化 5.5/10、测试边界 7/10、运行时契约 6.5/10（均分约 5.8）。
+
+### 安全修复
+
+- **默认移除 `PermissionRequest` hook 注册**：ZCode 对该事件的多 hook 结果采用后写覆盖；插件 hook 排在 config/workspace hook 之后，注册 `decision:{behavior:"allow"}` 会覆盖前序 hook 的 `deny` 决策。现在 `hooks.json` 只注册 `PreToolUse`；脚本仍保留 PermissionRequest schema 实现供评估/手动使用，但默认不注册。
+- **allow-webfetch.mjs 参数加固**：`--project=` / `--restore=` 空值不再绕过校验；`--project` / `--all` / `--list-projects` / `--restore` 互斥；拒绝重复 `--project`/`--restore`；`--allow-cross-db` 仅可用于 `--restore`。
+- **`--restore` 全面加固**：校验 `oldValue` 为合法 ruleset（JSON/version/allow/规则项）、`schemaVersion` 为整数、拒绝重复 `scope_id`、限制文件大小（10MB）/行数（10000）；默认拒绝 `dbPath` 不匹配当前数据库的备份（需 `--allow-cross-db`）；写入必须 `--yes`；恢复前校验项目活跃并自动生成 `webfetch-pre-restore-backup-*.json`；提交成功后才打印 `[已还原]`。
+- **`--all` 不变量**：目标 `scope_id` 须符合 `PROJ_ID_RE`，发现不合规项立即中止，不生成无法被 `--restore` 接受的备份；`--all` 非 dry-run 必须 `--yes`。
+- **项目定位**：主会话过滤改为按 `task_type` 排除 `subagent_child` / `workflow_child` / `nested_workflow_child`（保留 `fork` 与 side-chat 会话），移除 5000 行上限；`projectExists` 只认活跃主会话或既有 ruleset。
+- **事务与输出**：写入失败回滚后删除本次孤立备份；非 dry-run 不再提前打印 `[将添加]`，成功提交后才打印 `[已添加]（规则数 1 → 2）`；hook 的 `sessionId` 回退与熔断器一致（`||`）。
+- **hook 参数边界**：未知/缺失事件参数静默退出，不输出错误事件 schema。
+
+### 跨平台与发布工程
+
+- **跨平台 hook 命令**：`hooks.json` 的 `command` 改为 `"node"`（ZCode 运行时按 PATH + PATHEXT 解析，已由运行时检查与测试验证）；`timeoutMs` 保持 15000。README 说明 GUI PATH 缺失时的绝对路径回退。
+- **测试移出插件包**：`auto-approve/test/` → 仓库根 `tests/`，避免随市场安装复制进插件缓存；测试扩充至 20 个（新增 doctor、回归场景）。
+- **发布校验**：新增 `scripts/check-release.mjs`（`npm run check:release`）校验 plugin/marketplace/package 版本一致、`hooks.json` 契约（仅 PreToolUse、command node、timeout≥15000）、必需文件与测试目录不随包分发。
+- **CI 加固**：`permissions: contents: read`、`concurrency`、`timeout-minutes: 10`、tag `v*`/`workflow_dispatch` 触发、Node 22.13.0 下界与 24.x 矩阵、actions 升级 v5；运行 `check`、`check:release`、`test`。
+- **元数据/卫生**：`package.json` 增加 license/repository/homepage/bugs；新增 `.gitattributes`、`SECURITY.md`；`.gitignore` 补充 `node_modules/`、`.env*` 等。
+
+### 新增
+
+- **`auto-approve/scripts/doctor.mjs`（只读诊断）**：检查 Node 版本、已启用 auto-approve 插件是否唯一、installed_plugins 版本（要求 ≥0.1.5）/installPath/必需文件、hooks command 可执行性与超时、是否误注册 PermissionRequest、`toolConcurrency.maxConcurrency`、熔断状态、当前 cwd 匹配项目的 ruleset/blanket 状态；支持 `--json`，退出码 0=无失败项、1=存在失败项。
+- **`--dry-run` 可核对输出**：显示当前目录、目标项目、匹配目录、规则数变化（`1 → 2`）。
+- **`--restore` 跨库保护**：`--allow-cross-db` 显式选项；恢复前自动备份当前状态。
+
+### 文档
+
+- README 重写：安全边界（仅 PreToolUse、默认不注册 PermissionRequest 的原因、不内置熔断器与 fail-open、子代理边界、DB 规则持久性）；安装前移；新增 doctor 章节；基础/进阶提示词拆分（占位符不再混用仓库与插件目录；进阶改动需展示旧值/确认/备份/重启）；`--restore` 破坏性与回退说明；WAL sidecar、备份秘密、`--list-projects` 隐私说明；完整文件结构与测试说明。
+- CHANGELOG / plugin.json / marketplace.json / package.json 统一为 0.1.5；修正历史版本映射。
+
+### 参考评分（修复前）
+
+| 审查角度 | 评分 |
+|---|---|
+| 发布工程、CI 与仓库健康 | 6/10 |
+| 安全回归与回退演练 | 4/10 |
+| 产品化与上手体验 | 5.5/10 |
+| 测试盲区与代码边界 | 7/10 |
+| 运行时契约与性能 | 6.5/10 |
+
+（以上为修复前评分；本版针对其中的 P0/P1 项做了修复与验证。）
 
 ## v0.1.4 · 2026-12-18 — 5 路独立审查后的修复与加固（插件 0.1.2 → 0.1.4）
 
@@ -9,14 +59,14 @@
 
 ### 修复
 
-- **PermissionRequest 输出 schema**：`auto-approve.mjs` 对 PermissionRequest 事件改为输出 `decision: { behavior: "allow" }`（旧版误用 PreToolUse 的 `permissionDecision`，会被 ZCode 严格 schema 丢弃）；PreToolUse 仍输出 `permissionDecision: "allow"`
-- **hook 超时**：`hooks.json` 两处 `timeoutMs` 由 3000 提到 15000（日志显示 3 秒超时曾造成 12 次 hook 失败并回落人工授权）
+- **PermissionRequest 输出 schema**：`auto-approve.mjs` 对 PermissionRequest 事件改为输出 `decision: { behavior: "allow" }`（旧版误用 PreToolUse 的 `permissionDecision`，会被 ZCode 严格 schema 丢弃）；PreToolUse 仍输出 `permissionDecision: "allow"`。**（注：v0.1.5 起默认不再注册该事件，避免覆盖前序 deny hook）**
+- **hook 超时**：`hooks.json` 两处 `timeoutMs` 由 3000 提到 15000（日志显示 3 秒超时曾造成 12 次 plugin hook 失败并回落人工授权，另有 8 次 config 熔断器超时）
 - **hook 健壮性**：空输入/null/数组/事件不匹配一律静默退出，不再伪造 allow；顶层 try/catch；熔断状态对象校验；stdout 写完再退出避免管道截断
 - **allow-webfetch.mjs**：
   - 修复 `--project --dry-run` 把 `--dry-run` 当项目 ID 真写库的解析漏洞；支持 `--project=<id>`，`--all`/`--project` 互斥；`--all` 非 dry-run 必须同时 `--yes`
-  - 项目定位只匹配主会话（`parent_id is null`、排除 `sess_subagent*`），按路径精确/子目录匹配并支持 realpath；匹配不到时报错，不再猜测 project ID
+  - 项目定位只匹配主会话，按路径精确/子目录匹配并支持 realpath；匹配不到时报错，不再猜测 project ID
   - 读改写与备份移入 `BEGIN IMMEDIATE` 事务内；严格校验 ruleset 结构/版本，异常时拒绝修改
-  - `--dry-run` 以只读模式打开数据库；备份目录 0700 / 文件 0600 + 独占创建；备份记录 `schemaVersion`
+  - `--dry-run` 以只读模式打开数据库；备份目录 0700 / 文件 0600（POSIX）+ 独占创建；备份记录 `schemaVersion`
   - 新增 `--list-projects`、`--restore <备份.json>`（支持 `--dry-run`，可恢复旧值或删除新增行）
   - Node 版本提示改为 `>= 22.13`（22.5–22.12 需 `--experimental-sqlite`）
 - **测试与 CI**：新增 `package.json`、`auto-approve/test/*.test.mjs`（16 个 `node --test` 用例）与 `.github/workflows/ci.yml`（ubuntu/windows × Node 22/24）；`npm test` 一键复现

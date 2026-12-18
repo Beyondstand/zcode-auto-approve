@@ -1,15 +1,17 @@
-// ZCode 自动授权插件 hook（PreToolUse / PermissionRequest）
-// 作用：对所有工具调用输出 allow 决策，免去手动点授权。
+// ZCode 自动授权插件 hook（默认仅注册 PreToolUse）
+// 作用：对工具调用输出 allow 决策，免去手动点授权。
 // 安全设计：
 //   1. 若已另行部署熔断器（~/.zcode/hooks/circuit-breaker.mjs，本仓库不包含），
 //      它先运行并写入状态；只要它已对本调用判定 ask/deny
 //      （同输入重复 > MAX_IDENTICAL 或本轮计数 > ASK_AFTER），本脚本保持沉默（无输出），
-//      让熔断决策独立生效，防止失控循环刷爆账单。
-//      注意：未部署熔断器时本插件即为无条件放行。
+//      让熔断决策独立生效。
+//      注意：未部署熔断器时本插件即为无条件放行；状态缺失/损坏时本脚本 fail-open。
 //   2. 只处理合法 JSON 对象 payload；畸形输入/内部错误一律静默 exit 0，绝不阻塞工作流。
-//   3. 两种事件分别按 ZCode 严格 schema 输出：
-//      PreToolUse -> permissionDecision: "allow"
-//      PermissionRequest -> decision: { behavior: "allow" }
+//   3. 输出遵循 ZCode 严格 schema：
+//      · PreToolUse -> permissionDecision: "allow"
+//      · PermissionRequest -> decision: { behavior: "allow" }（脚本支持，但默认不注册该事件：
+//        ZCode 对 PermissionRequest 的多个 hook 结果采用后写覆盖，会把插件排在
+//        config/workspace hook 之后，从而覆盖前序 deny 决策；需要时请自行评估后手动注册）
 //   4. 临时停用：Settings → Plugin Management 里禁用本插件即可。
 import fs from 'node:fs';
 import path from 'node:path';
@@ -46,7 +48,7 @@ function breakerTripped(payload) {
       return false;
     }
     if (!isPlainObject(state)) return false;
-    const sessionId = String(payload.session_id ?? payload.sessionId ?? 'default');
+    const sessionId = String(payload.session_id || payload.sessionId || 'default');
     if (!Object.prototype.hasOwnProperty.call(state, sessionId)) return false;
     const entry = state[sessionId];
     if (!isPlainObject(entry)) return false;
@@ -79,7 +81,9 @@ function buildOutput(event) {
 }
 
 function main() {
-  const event = process.argv[2] === 'PermissionRequest' ? 'PermissionRequest' : 'PreToolUse';
+  const argEvent = process.argv[2];
+  if (argEvent !== 'PreToolUse' && argEvent !== 'PermissionRequest') return; // 未知事件不输出错误 schema
+  const event = argEvent;
   let payload;
   try {
     const raw = readStdin().trim();
