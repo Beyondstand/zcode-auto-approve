@@ -1,0 +1,13 @@
+{
+  "name": "zcode-auto-approve",
+  "version": "0.1.4",
+  "private": true,
+  "description": "ZCode auto-approve plugin + WebFetch blanket-rule helper",
+  "scripts": {
+    "check": "node --check auto-approve/hooks/auto-approve.mjs && node --check auto-approve/scripts/allow-webfetch.mjs",
+    "test": "node --test auto-approve/test/auto-approve.test.mjs auto-approve/test/allow-webfetch.test.mjs"
+  },
+  "engines": {
+    "node": ">=22.13"
+  }
+}

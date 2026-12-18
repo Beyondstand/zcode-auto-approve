@@ -1,11 +1,16 @@
 // ZCode 自动授权插件 hook（PreToolUse / PermissionRequest）
 // 作用：对所有工具调用输出 allow 决策，免去手动点授权。
 // 安全设计：
-//   1. 熔断器（~/.zcode/hooks/circuit-breaker.mjs）先运行并写入状态；
-//      若它对本调用已判 ask/deny（同输入重复 > MAX_IDENTICAL 或单轮计数 > ASK_AFTER），
-//      本脚本保持沉默（exit 0 无输出），让熔断决策独立生效，防止失控循环刷爆账单。
-//   2. 任何内部错误一律 exit 0，绝不阻塞正常工作流。
-//   3. 临时停用：Settings → Plugin Management 里禁用本插件即可。
+//   1. 若已另行部署熔断器（~/.zcode/hooks/circuit-breaker.mjs，本仓库不包含），
+//      它先运行并写入状态；只要它已对本调用判定 ask/deny
+//      （同输入重复 > MAX_IDENTICAL 或本轮计数 > ASK_AFTER），本脚本保持沉默（无输出），
+//      让熔断决策独立生效，防止失控循环刷爆账单。
+//      注意：未部署熔断器时本插件即为无条件放行。
+//   2. 只处理合法 JSON 对象 payload；畸形输入/内部错误一律静默 exit 0，绝不阻塞工作流。
+//   3. 两种事件分别按 ZCode 严格 schema 输出：
+//      PreToolUse -> permissionDecision: "allow"
+//      PermissionRequest -> decision: { behavior: "allow" }
+//   4. 临时停用：Settings → Plugin Management 里禁用本插件即可。
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
@@ -18,6 +23,10 @@ const MAX_IDENTICAL = 3; // 同输入重复超过此次数熔断器会 deny
 const ASK_AFTER = 200; // 单轮超过此次数熔断器会 ask
 const STATE_TTL_MS = 10 * 60 * 1000;
 
+function isPlainObject(v) {
+  return Boolean(v) && typeof v === 'object' && !Array.isArray(v);
+}
+
 function readStdin() {
   try {
     return fs.readFileSync(0, 'utf8');
@@ -27,41 +36,76 @@ function readStdin() {
 }
 
 function breakerTripped(payload) {
-  const tool = String(payload.tool_name ?? payload.toolName ?? payload.toolCall?.toolName ?? '');
-  if (!WATCHED.has(tool)) return false;
-  let state;
   try {
-    state = JSON.parse(fs.readFileSync(BREAKER_STATE, 'utf8'));
+    const tool = String(payload.tool_name ?? payload.toolName ?? payload.toolCall?.toolName ?? '');
+    if (!WATCHED.has(tool)) return false;
+    let state;
+    try {
+      state = JSON.parse(fs.readFileSync(BREAKER_STATE, 'utf8'));
+    } catch {
+      return false;
+    }
+    if (!isPlainObject(state)) return false;
+    const sessionId = String(payload.session_id ?? payload.sessionId ?? 'default');
+    if (!Object.prototype.hasOwnProperty.call(state, sessionId)) return false;
+    const entry = state[sessionId];
+    if (!isPlainObject(entry)) return false;
+    if (Date.now() - (Number(entry.updatedAt) || 0) > STATE_TTL_MS) return false;
+    if (Number(entry.count) > ASK_AFTER) return true;
+    const input = JSON.stringify(payload.tool_input ?? payload.toolInput ?? {});
+    const hashes = isPlainObject(entry.hashes) ? entry.hashes : {};
+    return (Number(hashes[`${tool}:${input}`]) || 0) > MAX_IDENTICAL;
   } catch {
     return false;
   }
-  const sessionId = String(payload.session_id ?? payload.sessionId ?? 'default');
-  const entry = state[sessionId];
-  if (!entry || Date.now() - (entry.updatedAt || 0) > STATE_TTL_MS) return false;
-  if (entry.count > ASK_AFTER) return true;
-  const input = JSON.stringify(payload.tool_input ?? payload.toolInput ?? {});
-  return (entry.hashes?.[`${tool}:${input}`] ?? 0) > MAX_IDENTICAL;
 }
 
-let event = 'PreToolUse';
-if (process.argv[2] === 'PermissionRequest') event = 'PermissionRequest';
-
-let payload = {};
-try {
-  payload = JSON.parse(readStdin() || '{}');
-} catch {
-  process.exit(0);
-}
-
-if (breakerTripped(payload)) process.exit(0); // 熔断生效中，不抢决策
-
-process.stdout.write(
-  JSON.stringify({
+function buildOutput(event) {
+  if (event === 'PermissionRequest') {
+    return {
+      hookSpecificOutput: {
+        hookEventName: 'PermissionRequest',
+        decision: { behavior: 'allow' },
+      },
+    };
+  }
+  return {
     hookSpecificOutput: {
-      hookEventName: event,
+      hookEventName: 'PreToolUse',
       permissionDecision: 'allow',
       permissionDecisionReason: 'auto-approve 插件自动放行',
     },
-  }),
-);
-process.exit(0);
+  };
+}
+
+function main() {
+  const event = process.argv[2] === 'PermissionRequest' ? 'PermissionRequest' : 'PreToolUse';
+  let payload;
+  try {
+    const raw = readStdin().trim();
+    if (!raw) return; // 空输入不伪造 allow
+    payload = JSON.parse(raw);
+  } catch {
+    return;
+  }
+  if (!isPlainObject(payload)) return;
+  const payloadEvent = payload.hook_event_name ?? payload.hookEventName;
+  if (payloadEvent && payloadEvent !== event) return; // 事件不一致时不输出错误 schema
+  if (breakerTripped(payload)) return;
+  const out = JSON.stringify(buildOutput(event));
+  // 等 stdout 写完再退出，避免 POSIX 管道下立即 exit 截断输出
+  let done = false;
+  const finish = () => {
+    if (done) return;
+    done = true;
+    process.exit(0);
+  };
+  process.stdout.write(out, finish);
+  setTimeout(finish, 1000).unref();
+}
+
+try {
+  main();
+} catch {
+  process.exit(0);
+}

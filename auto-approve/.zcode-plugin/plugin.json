@@ -1,7 +1,7 @@
 {
   "name": "auto-approve",
-  "version": "0.1.2",
-  "description": "Auto-approve all tool permission prompts via PreToolUse/PermissionRequest hooks. Respects the user's circuit-breaker hook.",
+  "version": "0.1.4",
+  "description": "Auto-approve tool permission prompts via PreToolUse/PermissionRequest hooks. Defers to the user's circuit-breaker hook when installed; includes scripts/allow-webfetch.mjs for project-level WebFetch allow rules.",
   "author": { "name": "Beyondstand" },
   "hooks": "./hooks/hooks.json"
 }
