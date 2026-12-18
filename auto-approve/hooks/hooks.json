@@ -10,7 +10,7 @@
               "${ZCODE_PLUGIN_ROOT}/hooks/auto-approve.mjs",
               "PreToolUse"
             ],
-            "timeoutMs": 3000,
+            "timeoutMs": 15000,
             "statusMessage": "自动授权"
           }
         ]
@@ -26,7 +26,7 @@
               "${ZCODE_PLUGIN_ROOT}/hooks/auto-approve.mjs",
               "PermissionRequest"
             ],
-            "timeoutMs": 3000,
+            "timeoutMs": 15000,
             "statusMessage": "自动授权"
           }
         ]
