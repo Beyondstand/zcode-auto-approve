@@ -24,7 +24,7 @@ const DB_PATH = process.env.ZCODE_DB_PATH || path.join(ZCODE_HOME, 'cli', 'db', 
 const BREAKER_STATE =
   process.env.ZCODE_BREAKER_STATE ||
   path.join(os.homedir(), '.zcode', 'hooks', '.circuit-state.json');
-const MIN_PLUGIN_VERSION = '0.1.7';
+const MIN_PLUGIN_VERSION = '0.1.8';
 
 function readJson(file) {
   return JSON.parse(fs.readFileSync(file, 'utf8'));
@@ -90,7 +90,7 @@ function display(p) {
 
 async function diagnostic() {
   const checks = [];
-  const info = {};
+  const info = { cwd: process.cwd() };
   const add = (name, status, detail) => checks.push({ name, status, detail });
 
   // 1. Node 版本
@@ -120,7 +120,7 @@ async function diagnostic() {
   if (enabled.length === 0) {
     add('plugin-enabled', 'fail', '未在 config.plugins.enabledPlugins 中找到已启用的 auto-approve@*');
   } else if (enabled.length > 1) {
-    add('plugin-enabled', 'warn', `启用了多个 auto-approve 插件: ${enabled.join(', ')}`);
+    add('plugin-enabled', 'fail', `启用了多个 auto-approve 插件: ${enabled.join(', ')}`);
   } else {
     add('plugin-enabled', 'ok', enabled[0]);
     info.pluginId = enabled[0];
@@ -268,11 +268,14 @@ async function diagnostic() {
             .get(pid);
           if (!row) {
             info.projectId = pid;
-          add('project-rules', 'warn', `${pid} 尚无 ruleset（可运行 allow-webfetch.mjs --dry-run 后写入）`);
+          info.projectId = pid;
+          info.matchedDirs = [...new Set(rows.filter((r) => r.project_id === pid && r.directory).map((r) => r.directory))];
+          add('project-rules', 'warn', `${pid} 尚无 ruleset（默认无需开启 WebFetch；如确需见 README「可选：网页全量放行」）`);
           } else {
             const pr = af.parseRulesetRow(row, pid);
             const blanket = af.hasBlanket(pr.ruleset);
             info.projectId = pid;
+            info.matchedDirs = [...new Set(rows.filter((r) => r.project_id === pid && r.directory).map((r) => r.directory))];
             info.rules = pr.ruleset.allow.length;
             info.webfetchBlanket = blanket;
             add(

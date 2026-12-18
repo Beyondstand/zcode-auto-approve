@@ -252,7 +252,7 @@ test('--restore：损坏/跨库/重复/类型错误备份被拒绝且不改库',
   assert.equal(ctx.run(['--restore', cross, '--dry-run', '--allow-cross-db']).status, 0);
 });
 
-test('cwd 定位：子目录、fork 会话有效，子代理会话被排除，不猜 ID', (t) => {
+test('cwd 定位：仅工作区根目录有效；fork 会话有效，子代理会话被排除；子目录报错', (t) => {
   const ctx = setup(
     { proj_test: { version: 1, allow: [] }, proj_sub: { version: 1, allow: [] } },
     [],
@@ -267,10 +267,14 @@ test('cwd 定位：子目录、fork 会话有效，子代理会话被排除，�
   ins.run('sess_subagent_x', 'proj_sub', ctx.dir, 'sess_main', null, 'subagent_child', Date.now());
   db.close();
 
-  const res = ctx.run(['--dry-run'], { cwd: sub });
-  assert.equal(res.status, 0, res.stderr);
-  assert.match(res.stdout, /目标项目: proj_test/);
-  assert.doesNotMatch(res.stdout, /proj_sub/);
+  const rootRes = ctx.run(['--dry-run'], { cwd: ctx.dir });
+  assert.equal(rootRes.status, 0, rootRes.stderr);
+  assert.match(rootRes.stdout, /目标项目: proj_test/);
+  assert.doesNotMatch(rootRes.stdout, /proj_sub/);
+
+  const subRes = ctx.run(['--dry-run'], { cwd: sub });
+  assert.equal(subRes.status, 1);
+  assert.match(subRes.stderr, /不是匹配到的工作区根目录/);
 
   const no = ctx.run(['--dry-run'], { cwd: os.tmpdir() });
   assert.equal(no.status, 1);

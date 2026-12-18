@@ -279,12 +279,22 @@ function resolveTargets(db, opts) {
     candidates.set(r.project_id, Math.max(candidates.get(r.project_id) ?? -1, score));
   }
   const top = [...candidates.entries()].filter(([, s]) => s === best).map(([id]) => id);
-  if (top.length === 1) return top;
-  if (top.length > 1) {
-    const derived = projectIdFromDirectory(cwd);
-    if (top.includes(derived)) return [derived];
+  if (top.length === 1) {
+    const pid = top[0];
+    const cwdVariants = pathVariants(cwd);
+    const dirs = rows
+      .filter((r) => r.project_id === pid && r.directory)
+      .map((r) => r.directory)
+      .filter((d, idx, arr) => arr.indexOf(d) === idx);
+    const exact = dirs.some((d) => pathVariants(d).some((dv) => cwdVariants.includes(dv)));
+    if (exact) return [pid];
     throw new Error(
-      `当前目录匹配到多个项目: ${top.join(', ')}。请用 --project <scope_id> 明确指定（可先 --list-projects）。`,
+      `当前目录不是匹配到的工作区根目录（命中目录: ${dirs.map(displayPath).join('; ')}）。请 cd 到工作区根目录后重试，或用 --project ${pid} 明确指定。`,
+    );
+  }
+  if (top.length > 1) {
+    throw new Error(
+      `当前目录匹配到多个项目: ${top.join(', ')}。请 cd 到工作区根目录，或用 --project <scope_id> 明确指定（可先 --list-projects）。`,
     );
   }
   throw new Error(
