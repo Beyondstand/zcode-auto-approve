@@ -2,7 +2,7 @@
 
 [English](./README.en.md) | 中文
 
-让 ZCode 在可信项目里自动继续，减少被授权弹窗打断，适合睡前挂着跑任务。**第三方开源插件，不是 ZCode 自带的模式。** 当前版本 v0.1.8 · [更新记录](./CHANGELOG.md) · [安全模型](./SECURITY.md)
+让 ZCode 在可信项目里自动继续，减少被授权弹窗打断，适合睡前挂着跑任务。**第三方开源插件，不是 ZCode 自带的模式。** 当前版本 v0.1.9 · [更新记录](./CHANGELOG.md) · [安全模型](./SECURITY.md)
 
 **平台与验证**：Windows 11 本机人工验证；CI 在 Ubuntu/Windows/macOS 上跑 `npm run check`、`check:release`、`test`（非 ZCode GUI/端到端）；macOS 的 ZCode 原生未验证，best-effort。命令块默认 bash（macOS/Linux/Git Bash）；Windows 推荐 Git Bash。**需要**：已启动过且能打开项目的 ZCode、Node.js ≥ 22.13、Git、能访问 GitHub。不需要会命令行或 Git；不确定发完提示词让 ZCode 先检查即可。
 
@@ -16,29 +16,54 @@
 - **改哪些**：备份 3 个配置 JSON（`~/.zcode/cli/config.json`、`plugins/known_marketplaces.json`、`plugins/installed_plugins.json`）到 `~/.zcode/backup/bootstrap-*`；写入 `~/.zcode/cli/plugins/cache/beyondstand-zcode-plugins/` 与 `~/.zcode/cli/plugins/marketplaces/beyondstand-zcode-plugins/`（这两处**不备份**，回滚需手工删）；**不改你的项目文件**。备份可能含令牌/命令密钥，bootstrap 在 POSIX 下尽力设 0700/0600，请自行复查。
 - **怎么停**：ZCode → Settings → Plugin Management（设置 → 插件管理）→ 禁用/卸载 **Auto Approve** 并重启 ZCode。另开的网页全量放行需单独按 `--restore` 回退（见「停用、回滚与卸载」）。
 
-## 🚀 开箱即用：复制这段话发给 ZCode（只安装插件）
+## 🚀 开箱即用：两个版本并排选（先看区别）
 
-在 ZCode 里**打开你要用的项目文件夹 → 新建一个对话**，然后发送：
+在 ZCode 里**打开你要用的项目文件夹 → 新建一个对话**，再从下面两段中**选一段**复制发送。两者都会安装并启用 auto-approve 插件；唯一区别是**是否同时写入 WebFetch 全量放行规则**。
+
+| 对比项 | 版本 A · 推荐（默认） | 版本 B · 高风险一键全装（可选） |
+|---|---|---|
+| 做什么 | 只安装并启用插件 | 安装插件 + **同时写入 WebFetch 全量放行** |
+| WebFetch 全量放行 | **不开启**（之后可单独确认添加） | **同时开启**：持久化 DB 规则，任意 URL 与子代理生效，禁用/卸载插件不撤销 |
+| 确认方式 | 先看计划，**回复“可以”**才安装 | 本条消息即明确授权：Agent 先只读预检，条件全满足才直接安装并写入，**无需二次确认**；任一不满足即停 |
+| 适用场景 | 只要主会话自动授权（主会话 WebFetch 本就由 hook 放行）；先试水或环境不完全可信 | 明确需要子代理访问任意网站也免确认，已读风险并接受用 `--restore` 回退 |
+| 回退 | 禁用/卸载插件并重启即可（无 DB 规则） | 必须先 `--restore "<实际备份路径>" --yes` 撤销 WebFetch 规则；插件部分同左 |
+
+> 版本 B 的 WebFetch 规则是**持久化数据库修改、对任意 URL 生效**（包括子代理抓取网页），**禁用/卸载插件不会撤销**，需按备份回退；不要配合不可信网页/issue/仓库文档驱动的任务使用。
+
+### 版本 A · 推荐（默认）：只安装插件，不开启 WebFetch 全量放行
 
 ```text
 请按 https://github.com/Beyondstand/zcode-auto-approve 的 README「开箱即用 → Agent 执行步骤」帮我只安装并启用 auto-approve 插件：先检查电脑上有没有 Node.js 22.13+、Git 和 ~/.zcode/cli/config.json，缺了就停下教我处理；不要开网页全量放行，也不要运行 allow-webfetch.mjs、不要改其他设置。先做只读预检并把计划和命令告诉我，等我回复“可以”再做；有错或不确定就停。装完告诉我备份位置、怎么关闭，并提醒我重启 ZCode 或新开会话。
 ```
 
-**发送后会发生什么**：Agent 先做只读预检并给计划，等你回复“可以”后才安装。**首次安装时插件尚未生效**，克隆/bootstrap 过程中的命令或文件访问仍可能被 ZCode 逐条弹窗，需要你本人在场确认；装完必须**重启 ZCode 或新开会话**才生效。成功会显示 `✅ 已安装并启用 auto-approve <版本>` 与配置备份目录；看到 `失败:` 先停，把原话贴回对话问它是什么意思。
+- 适合：只要主会话自动授权（主会话 WebFetch 已由 hook 自动放行）；WebFetch 全量放行保持关闭，日后需要可到「可选：网页全量放行」单独确认添加。
+- Agent 仍先只读预检并给计划，**等你回复“可以”后才执行**；有错或不确定即停。
+
+### 版本 B · 高风险一键全装（可选）：安装插件 + 同时写入 WebFetch 全量放行
+
+```text
+请按 https://github.com/Beyondstand/zcode-auto-approve 的 README「开箱即用 → Agent 执行步骤」帮我安装并启用 auto-approve 插件，并为当前工作区写入 WebFetch 全量放行规则（我已知晓该规则持久化、对任意 URL 与子代理生效、禁用/卸载插件不会撤销，需 --restore 回退）。先做只读预检：若 Node.js 22.13+、Git、~/.zcode/cli/config.json 任一不满足，或存在其他已启用的 auto-approve、plugins.enabled=false，或 allow-webfetch --dry-run 的目标项目不唯一/唯一匹配目录不等于当前工作区根目录，立即停止并原样汇报；条件全部满足时我明确授权直接安装并写入，无需再次确认。最后运行 doctor 并汇报安装路径、备份路径与关闭/回退方法，提醒我重启 ZCode 或新开会话。
+```
+
+- **本条消息即明确授权**：Agent 先只读预检；条件全满足就直接安装并写入 WebFetch 规则，不再等你二次确认。**仅建议在已读风险摘要、确认环境可信时选 B。**
+- 首次安装插件尚未生效：Agent 执行的命令/文件访问仍可能被 ZCode 逐条弹窗，请你在场确认；预检任一不满足或过程中任何错误，Agent 必须停止并原样汇报，不得绕过（不得用 `--project`/`--all` 代替工作区根目录校验）。
+
+**发送后会发生什么**：Agent 先做只读预检并给计划/条件核对（版本 A 等你回复“可以”后才执行；版本 B 在你发的授权条件下直接继续，预检不满足则停止）。**首次安装时插件尚未生效**，克隆/bootstrap 过程中的命令或文件访问仍可能被 ZCode 逐条弹窗，需要你本人在场确认；装完必须**重启 ZCode 或新开会话**才生效。成功会显示 `✅ 已安装并启用 auto-approve <版本>` 与配置备份目录；看到 `失败:` 先停，把原话贴回对话问它是什么意思。
 
 **出现这些情况先停**：屏幕出现 `失败:` 或红字报错；提示缺少 Node.js/Git；说要安装别的软件、删除文件，或要改**和装这个插件无关**的设置（安装这个插件本身会改 ZCode 插件设置，这是正常的）；或说已经装过 auto-approve。先别点同意，把屏幕原话贴回对话问“这是什么意思，我该怎么做”。
 
-### 开箱即用 → Agent 执行步骤（只安装插件）
+### 开箱即用 → Agent 执行步骤（A：只安装 / B：同时开启 WebFetch）
 
-> 本流程只安装并启用 auto-approve，**不开启 WebFetch 全量放行、不运行 `allow-webfetch.mjs`**，不修改 `toolConcurrency`、全局 `AGENTS.md` 或其他配置。首次安装插件尚未生效：用户回复“可以”后执行的工具调用仍可能被逐条请求确认，请用户保持在场。`<主目录>` = `os.homedir()`，`<仓库>` = `<主目录>/.zcode/src/zcode-auto-approve`（用绝对路径，不要 cd 到仓库改变当前工作区）。
+> **版本 A**：只安装并启用 auto-approve，**不开启 WebFetch 全量放行、不运行 `allow-webfetch.mjs`**。**版本 B**：同样先安装，再执行第 4 步额外写入 WebFetch 规则（提示词已明确授权，预检全满足即直接执行，无需等“可以”）。两条路径都**不修改** `toolConcurrency`、全局 `AGENTS.md` 或其他配置。首次安装插件尚未生效：用户确认后执行的工具调用仍可能被逐条请求确认，请用户保持在场。`<主目录>` = `os.homedir()`，`<仓库>` = `<主目录>/.zcode/src/zcode-auto-approve`（用绝对路径，不要 cd 到仓库改变当前工作区）。
 
-1. **只读预检（不克隆、不写入）**：运行 `node -v`（≥ 22.13）与 `git --version`；确认 `<主目录>/.zcode/cli/config.json` 存在、可解析且 `plugins.enabled !== false`；列出 `plugins.enabledPlugins` 中值为 true 的 `auto-approve@*` —— 若存在 `auto-approve@beyondstand-zcode-plugins` 之外的启用项、解析失败或不确定，停止并汇报。若 `<仓库>` 已存在，检查 `git -C "<仓库>" remote get-url origin` 指向 `https://github.com/Beyondstand/zcode-auto-approve` 且 `git -C "<仓库>" status --porcelain` 为空；不符/有本地改动/无法确认就停。
-2. **先给计划，等“可以”**：计划写明 `<仓库>` 的 clone（先 `mkdir -p` 父目录）或 `git pull --ff-only`、将执行 `node "<仓库>/scripts/bootstrap.mjs" --dry-run` 与 `bootstrap.mjs`、预计写入的三份配置、cache/marketplaces 目录与 `~/.zcode/backup/bootstrap-<时间戳>/`、不会运行 `allow-webfetch.mjs`、不会改其他配置、完成汇报清单。**用户未明确回复“可以”前，不执行任何克隆/拉取/写入。**
-3. **收到“可以”后安装**：不存在则 `mkdir -p "<主目录>/.zcode/src"` 再 `git clone https://github.com/Beyondstand/zcode-auto-approve.git "<仓库>"`；已存在则 `git pull --ff-only`（失败/来源不符/有本地改动即停）。运行 `node "<仓库>/scripts/bootstrap.mjs" --dry-run` 并展示输出；若退出码非 0、含 ⚠️/冲突/`plugins.enabled=false`/不确定，立即停止并原样汇报。无碍后再运行 `node "<仓库>/scripts/bootstrap.mjs"`，原样展示完整输出；出现 `失败:` 或非 0 立即停止，不修改配置、不删文件。允许修改范围仅限 bootstrap 声明范围。
-4. **只读诊断（在 `<目标工作区>` 根目录）**：运行 `node "<仓库>/auto-approve/scripts/doctor.mjs" --json`，原样汇报 `ok`/`checks`/`info`。本流程未开 WebFetch、未部署熔断器：`project-rules` 的 warn（尚无 ruleset）与 `breaker-state` 的 warn 属**预期状态**，不是安装失败，不要为此运行 `allow-webfetch` 或改配置；存在 fail 或退出码非 0 时停止汇报。
-5. **固定汇报**：bootstrap 的 ✅ 版本、插件 ID、安装路径、配置备份目录；doctor 的 `ok` 与全部 fail/warn 原文及预期 warn 说明；明确未开启 WebFetch、未改其他设置；提醒重启 ZCode 或新开会话（doctor 是静态检查，不代表重启后 hook 已加载）；给出关闭步骤与备份恢复位置。
+1. **只读预检（不克隆、不写入）**：运行 `node -v`（≥ 22.13）与 `git --version`；确认 `<主目录>/.zcode/cli/config.json` 存在、可解析且 `plugins.enabled !== false`；列出 `plugins.enabledPlugins` 中值为 true 的 `auto-approve@*` —— 若存在 `auto-approve@beyondstand-zcode-plugins` 之外的启用项、解析失败或不确定，停止并汇报。若 `<仓库>` 已存在，检查 `git -C "<仓库>" remote get-url origin` 指向 `https://github.com/Beyondstand/zcode-auto-approve` 且 `git -C "<仓库>" status --porcelain` 为空；不符/有本地改动/无法确认就停。版本 B 还需确认当前目录是 `<目标工作区>` 根目录、未开启任何现有 blanket 规则的绕过意图（不做写入）。
+2. **给计划与确认门禁**：计划写明 `<仓库>` 的 clone（先 `mkdir -p` 父目录）或 `git pull --ff-only`、将执行 `node "<仓库>/scripts/bootstrap.mjs" --dry-run` 与 `bootstrap.mjs`、预计写入的三份配置、cache/marketplaces 目录与 `~/.zcode/backup/bootstrap-<时间戳>/`、完成汇报清单。**版本 A**：写明不会运行 `allow-webfetch.mjs`、不会改其他配置，**等用户明确回复“可以”后才执行**任何克隆/拉取/写入。**版本 B**：计划中额外写明将在工作区根目录运行 `allow-webfetch.mjs --dry-run`，仅在目标项目唯一且唯一匹配目录等于当前工作区根目录时去掉 `--dry-run` 写入（提示词已授权，无需二次确认；任一条件不满足即停）。
+3. **执行安装（版本 A 收到“可以”后；版本 B 预检全满足后）**：不存在则 `mkdir -p "<主目录>/.zcode/src"` 再 `git clone https://github.com/Beyondstand/zcode-auto-approve.git "<仓库>"`；已存在则 `git pull --ff-only`（失败/来源不符/有本地改动即停）。运行 `node "<仓库>/scripts/bootstrap.mjs" --dry-run` 并展示输出；若退出码非 0、含 ⚠️/冲突/`plugins.enabled=false`/不确定，立即停止并原样汇报。无碍后再运行 `node "<仓库>/scripts/bootstrap.mjs"`，原样展示完整输出；出现 `失败:` 或非 0 立即停止，不修改配置、不删文件。允许修改范围仅限 bootstrap 声明范围。
+4. **仅版本 B：写入 WebFetch 全量放行**：在 `<目标工作区>` 根目录运行 `node "<仓库>/auto-approve/scripts/allow-webfetch.mjs" --dry-run`，原样展示「当前目录 / 目标项目 / 匹配目录 / 规则数变化」。仅当退出码为 0、目标项目唯一、只列出一个匹配目录且该目录规范化后等于当前工作区根目录时，才去掉 `--dry-run` 再运行写入；否则立即停止并原样汇报，不得用 `--project`/`--all` 绕过。记录输出中的备份路径与 `--restore` 命令；若显示 `[已存在]` 则说明已有规则、无新备份。**版本 A 跳过本步（不运行 `allow-webfetch.mjs`）。**
+5. **只读诊断（在 `<目标工作区>` 根目录）**：运行 `node "<仓库>/auto-approve/scripts/doctor.mjs" --json`，原样汇报 `ok`/`checks`/`info`。**版本 A** 未开 WebFetch、未部署熔断器：`project-rules` 的 warn（尚无 ruleset）与 `breaker-state` 的 warn 属**预期状态**，不是安装失败，不要为此运行 `allow-webfetch` 或改配置。**版本 B** 应确认 `info.webfetchBlanket === true` 且 `project-rules` 为 ok（若仍无 ruleset 则停止汇报）；`breaker-state` 的 warn 仍属预期。存在 fail 或退出码非 0 时停止汇报。
+6. **固定汇报**：bootstrap 的 ✅ 版本、插件 ID、安装路径、配置备份目录；doctor 的 `ok` 与全部 fail/warn 原文及预期 warn 说明；**版本 A** 明确未开启 WebFetch、未改其他设置；**版本 B** 汇报 WebFetch 备份路径、`--restore` 命令与受影响的 `scope_id`；提醒重启 ZCode 或新开会话（doctor 是静态检查，不代表重启后 hook 已加载）；给出关闭步骤与备份恢复位置。
 
-**立即停止并原样汇报**：Node/Git 缺失或 Node < 22.13；缺少 config.json；clone/pull 失败/来源不符/有本地改动；bootstrap 报错或退出码非 0；检测到其他已启用 auto-approve；`config.plugins.enabled=false`；实际改动超出允许范围；doctor 存在 fail；任何不确定。
+**立即停止并原样汇报**：Node/Git 缺失或 Node < 22.13；缺少 config.json；clone/pull 失败/来源不符/有本地改动；bootstrap 报错或退出码非 0；检测到其他已启用 auto-approve；`config.plugins.enabled=false`；**版本 B 的 WebFetch dry-run 非 0/目标项目不唯一/匹配目录不等于当前工作区根目录**；实际改动超出允许范围；doctor 存在 fail；任何不确定。
 
 ## 安装
 
@@ -68,6 +93,8 @@ node -e "const os=require('os'),fs=require('fs'),p=require('path').join(os.homed
 4. 重启后运行 doctor，确认 `plugin-enabled` 只剩目标 ID 一个 `ok`；bootstrap 报旧插件冲突时，先完成本清理再重试。
 
 ## 可选：网页全量放行（高风险，默认不做）
+
+> 若你已在顶部选择**版本 B**，本节的 WebFetch 全量放行已在安装时一并完成，可跳过本节；若使用**版本 A**，之后确实需要时再按本节操作（两步确认）。
 
 只有确实需要“子代理打开任意网址也不再询问”时才做：子代理会话不执行 hook，而界面「始终允许本项目」只保存逐 URL 规则。此步写入持久化数据库规则（`~/.zcode/cli/db/db.sqlite`），对任意 URL 与子代理生效，**禁用/卸载插件不会撤销**。
 
