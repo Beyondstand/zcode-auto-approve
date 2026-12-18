@@ -1,6 +1,6 @@
 {
   "name": "zcode-auto-approve",
-  "version": "0.1.5",
+  "version": "0.1.6",
   "private": true,
   "description": "ZCode auto-approve plugin + WebFetch blanket-rule helper + doctor",
   "license": "MIT",
@@ -13,9 +13,9 @@
     "url": "https://github.com/Beyondstand/zcode-auto-approve/issues"
   },
   "scripts": {
-    "check": "node --check auto-approve/hooks/auto-approve.mjs && node --check auto-approve/scripts/allow-webfetch.mjs && node --check auto-approve/scripts/doctor.mjs && node --check scripts/check-release.mjs",
+    "check": "node --check scripts/bootstrap.mjs && node --check scripts/check-release.mjs && node --check auto-approve/hooks/auto-approve.mjs && node --check auto-approve/scripts/allow-webfetch.mjs && node --check auto-approve/scripts/doctor.mjs",
     "check:release": "node scripts/check-release.mjs",
-    "test": "node --test tests/auto-approve.test.mjs tests/allow-webfetch.test.mjs tests/doctor.test.mjs"
+    "test": "node --test tests/bootstrap.test.mjs tests/auto-approve.test.mjs tests/allow-webfetch.test.mjs tests/doctor.test.mjs"
   },
   "engines": {
     "node": ">=22.13"
