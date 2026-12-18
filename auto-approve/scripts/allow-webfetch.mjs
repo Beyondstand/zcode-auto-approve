@@ -38,11 +38,10 @@ export const MAIN_SESSION_FILTER =
 const MAX_BACKUP_BYTES = 10 * 1024 * 1024;
 const MAX_BACKUP_ROWS = 10000;
 
+const ZCODE_HOME = process.env.ZCODE_HOME || path.join(os.homedir(), '.zcode');
 const DB_PATH =
-  process.env.ZCODE_DB_PATH ||
-  path.join(os.homedir(), '.zcode', 'cli', 'db', 'db.sqlite');
-const BACKUP_DIR =
-  process.env.ZCODE_BACKUP_DIR || path.join(os.homedir(), '.zcode', 'backup');
+  process.env.ZCODE_DB_PATH || path.join(ZCODE_HOME, 'cli', 'db', 'db.sqlite');
+const BACKUP_DIR = process.env.ZCODE_BACKUP_DIR || path.join(ZCODE_HOME, 'backup');
 
 let DatabaseSync;
 try {
@@ -435,12 +434,13 @@ function listProjects(db) {
 function validateBackup(backup, opts) {
   if (!backup || typeof backup !== 'object' || Array.isArray(backup))
     throw new Error('备份文件顶层不是对象');
-  if (backup.dbPath !== undefined) {
-    if (typeof backup.dbPath !== 'string' || normPath(backup.dbPath) !== normPath(DB_PATH)) {
-      if (!opts.allowCrossDb)
-        throw new Error(
-          `备份来自其他数据库（${displayPath(backup.dbPath)}），如确需跨库恢复请加 --allow-cross-db`,
-        );
+  if (typeof backup.dbPath !== 'string' || normPath(backup.dbPath) !== normPath(DB_PATH)) {
+    if (!opts.allowCrossDb) {
+      if (typeof backup.dbPath !== 'string')
+        throw new Error('备份缺少 dbPath 字段，拒绝恢复；如确需恢复请加 --allow-cross-db');
+      throw new Error(
+        `备份来自其他数据库（${displayPath(backup.dbPath)}），如确需跨库恢复请加 --allow-cross-db`,
+      );
     }
   }
   if (backup.rule && backup.rule.toolName && backup.rule.toolName !== RULE.toolName)

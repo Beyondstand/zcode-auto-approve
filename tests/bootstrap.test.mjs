@@ -98,3 +98,14 @@ test('bootstrap 在缺少 ZCode 配置时报错退出', (t) => {
   assert.equal(res.status, 1);
   assert.match(res.stderr, /未找到 ZCode 配置/);
 });
+
+test('bootstrap 检测到其他已启用 auto-approve 时中止且不写文件', (t) => {
+  const ctx = makeHome({ initialConfig: { plugins: { enabledPlugins: { 'auto-approve@old': true } } } });
+  t.after(ctx.cleanup);
+  const res = ctx.run();
+  assert.equal(res.status, 1);
+  assert.match(res.stderr, /检测到其他已启用的 auto-approve/);
+  assert.equal(ctx.config().plugins.enabledPlugins['auto-approve@beyondstand-zcode-plugins'], undefined);
+  assert.equal(fs.existsSync(path.join(ctx.cli, 'plugins', 'cache')), false);
+  assert.equal(fs.existsSync(path.join(ctx.home, 'backup')), false);
+});
