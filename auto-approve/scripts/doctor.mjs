@@ -24,7 +24,7 @@ const DB_PATH = process.env.ZCODE_DB_PATH || path.join(ZCODE_HOME, 'cli', 'db', 
 const BREAKER_STATE =
   process.env.ZCODE_BREAKER_STATE ||
   path.join(os.homedir(), '.zcode', 'hooks', '.circuit-state.json');
-const MIN_PLUGIN_VERSION = '0.1.5';
+const MIN_PLUGIN_VERSION = '0.1.6';
 
 function readJson(file) {
   return JSON.parse(fs.readFileSync(file, 'utf8'));

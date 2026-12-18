@@ -1,26 +1,50 @@
 # ZCode auto-approve · 自动授权插件
 
+> ## 🚀 开箱即用：复制这句话发给 ZCode
+>
+> ```text
+> 请按 https://github.com/Beyondstand/zcode-auto-approve 的 README「开箱即用」帮我安装并启用 auto-approve 插件，并为当前工作区开启 WebFetch 全量放行：把仓库克隆到本地并运行 node scripts/bootstrap.mjs；然后从 ~/.zcode/cli/plugins/installed_plugins.json 的 installPath 找到脚本，运行 <installPath>/scripts/allow-webfetch.mjs --dry-run 核对「匹配目录」包含当前工作区，确认是当前项目就直接写入（本次已授权）；最后运行 <installPath>/scripts/doctor.mjs --json 检查并汇报安装路径、备份路径与结果。不要修改其他配置。
+> ```
+>
+> 前置：ZCode 已安装并启动过（存在 `~/.zcode/cli/config.json`）；Node.js ≥ 22.13。脚本只做安装/启用并自动备份配置，WebFetch 规则写入前会先 dry-run。安装 hook 后请重启 ZCode 或新开会话再使用。
+
 睡前挂机跑项目，早上醒来发现项目**根本还没开始**——因为它卡在第一个授权弹窗上等你点“同意”。
 
 这个插件就是为消灭这种夜晚而写的：通过 `PreToolUse` 钩子对主会话的工具调用自动输出 `allow` 决策，让长时任务真正无人值守地跑完一整夜。附带 `scripts/allow-webfetch.mjs` 补齐子代理 WebFetch 授权弹窗，以及只读诊断脚本 `scripts/doctor.mjs`。
 
+## 开箱即用（一句话）
+
+复制最上方那段含 GitHub 链接的提示词发给 ZCode，agent 会按本 README 执行：
+
+1. `git clone https://github.com/Beyondstand/zcode-auto-approve.git` 到本地目录；
+2. 在仓库目录运行 `node scripts/bootstrap.mjs` —— 自动完成安装/更新并启用 `auto-approve`（等价于在插件管理里添加本仓库市场并安装插件）：
+   - 备份 `~/.zcode/cli/config.json`、`plugins/known_marketplaces.json`、`plugins/installed_plugins.json` 到 `~/.zcode/backup/bootstrap-<时间戳>/`；
+   - 复制插件到 `~/.zcode/cli/plugins/cache/beyondstand-zcode-plugins/auto-approve/<version>/`，复制市场元数据到 `~/.zcode/cli/plugins/marketplaces/beyondstand-zcode-plugins/`；
+   - 更新 `known_marketplaces.json`（source: `Beyondstand/zcode-auto-approve`）、`installed_plugins.json`，并把 `config.plugins.enabledPlugins["auto-approve@beyondstand-zcode-plugins"]` 设为 `true`；
+   - 幂等（可重复运行更新）；先预演可加 `--dry-run`；检测到其他已启用的 `auto-approve@*` 会打印警告；
+3. 运行 `allow-webfetch.mjs --dry-run` 核对「匹配目录」包含当前工作区后写入（需明确授权；`--dry-run` 不修改数据库）；
+4. 运行 `doctor.mjs` 检查并汇报安装路径与备份路径；**重启 ZCode / 新开会话**让 hook 生效。
+
+> 不想让 agent 自动执行？按下方「安装」的手动步骤，在 Settings → Plugin Management 里添加本仓库市场并安装即可；两种方式最终落点相同。
+
 ## 更新记录与版本对应
 
-> **v0.1.5 · 2026-12-18 — 第二轮 5 路审查后的修复与产品化（插件 0.1.4 → 0.1.5）**：默认不再注册 `PermissionRequest`（避免后置 allow 覆盖前序 deny）；`allow-webfetch.mjs` 修复空值参数/动作互斥、加固 `--restore`（全量校验 + 恢复前备份 + `--yes`）、`--all` scope 校验、保留 fork 会话；新增只读 `doctor.mjs`；`hooks.json` 改为跨平台 `command: "node"`；测试移至仓库根 `tests/` 并扩充至 20 个、CI 增加版本校验与 Node 22.13 下界。详见 [CHANGELOG.md](./CHANGELOG.md)。
+> **v0.1.6 · 2026-12-18 — 开箱即用：一句话提示词 + 自动安装引导（插件 0.1.5 → 0.1.6）**：新增 `scripts/bootstrap.mjs`（备份、幂等、`--dry-run`）；README 顶部新增含 GitHub 链接的一句话提示词，串联安装 → WebFetch 规则 → doctor 检查；新增 bootstrap 测试（共 23 个用例）。详见 [CHANGELOG.md](./CHANGELOG.md)。
+>
+> **v0.1.5 · 2026-12-18 — 第二轮 5 路审查后的修复与产品化（插件 0.1.4 → 0.1.5）**：默认不再注册 `PermissionRequest`（避免后置 allow 覆盖前序 deny）；`allow-webfetch.mjs` 加固（空值参数/动作互斥、`--restore` 全量校验 + 恢复前备份 + `--yes`、`--all` scope 校验、保留 fork 会话）；新增只读 `doctor.mjs`；`hooks.json` 改为跨平台 `command: "node"`；测试移至仓库根 `tests/` 并扩充；CI 增加版本校验与 Node 22.13 下界。
 >
 > **v0.1.4 · 2026-12-18 — 5 路独立审查后的修复与加固（插件 0.1.2 → 0.1.4）**：修复 hook 超时 3s → 15s、`allow-webfetch.mjs` 事务/只读 dry-run/`--restore`，新增测试与 CI。
 >
-> **v0.1.3 · 2026-12-18 — WebFetch 全量放行脚本**（对应插件 0.1.2）。
->
-> **v0.1.2 · 2026-12-18 — 多子代理 + Codex 式「持久模式」说明**（对应插件 0.1.1）。
+> **v0.1.3 · 2026-12-18 — WebFetch 全量放行脚本**（对应插件 0.1.2）；**v0.1.2 · 2026-12-18 — 多子代理 + Codex 式「持久模式」说明**（对应插件 0.1.1）。
 
 | 仓库 Release | auto-approve 插件版本 | 内容 |
 |---|---|---|
-| v0.1.0 / v0.1.1 | 0.1.0 / 0.1.1 | 首次发布 / 熔断阈值调整（早期 tag 见 CHANGELOG） |
+| v0.1.0 / v0.1.1 | 0.1.0 / 0.1.1 | 首次发布 / 熔断阈值调整 |
 | v0.1.2 | 0.1.1 | 「持久模式」推荐提示词文档 |
 | v0.1.3 | 0.1.2 | WebFetch 全量放行脚本 |
 | v0.1.4 | 0.1.4 | 第一轮 5 路审查修复（版本开始对齐） |
 | v0.1.5 | 0.1.5 | 第二轮审查修复 + doctor + 跨平台/CI 加固 |
+| v0.1.6 | 0.1.6 | 一句话开箱即用提示词 + `scripts/bootstrap.mjs` 自动安装 |
 
 ## 安全边界（先读再装）
 
@@ -41,21 +65,32 @@
 - 空输入、畸形输入、事件不匹配或内部异常一律静默 `exit 0`，绝不阻塞工作流
 - `scripts/allow-webfetch.mjs`：为当前项目写入项目级 WebFetch 全量放行规则（主代理 + 子代理同时生效）
 - `scripts/doctor.mjs`：只读诊断插件启用/安装/版本/hook 命令/当前项目规则/并发/熔断状态
+- `scripts/bootstrap.mjs`：开源自动安装引导（见「开箱即用」）
 - 支持 `--dry-run` / `--list-projects` / `--restore`；规则写入后立即生效
 
-## 安装（先完成本节，再看推荐提示词）
+## 安装（手动方式 / 自动方式）
 
-1. **前置**：ZCode 已安装；Node.js ≥ 22.13（`node -v` 检查；22.5–22.12 运行脚本需加 `--experimental-sqlite`）。`hooks.json` 默认 `command: "node"`，要求 `node` 在 ZCode 进程的 PATH 中；GUI 启动找不到 node 时见下文「自定义 node 路径」。
-2. **获取仓库**（或确保本机已有该目录）：
-   ```bash
-   git clone https://github.com/Beyondstand/zcode-auto-approve.git
-   ```
-3. **添加市场并安装**：ZCode → Settings → Plugin Management（设置 → 插件管理）→ 添加市场 → 选择本仓库目录 / Git 仓库地址 → 在 Discover 安装 **Auto Approve（自动授权）** 并启用。
-4. **生效**：插件启用/禁用或修改 `hooks.json` 通常需重载 ZCode / 新开会话；`toolConcurrency.maxConcurrency` 修改后建议重启 ZCode。
-5. **诊断与升级**：安装后运行 `doctor`（见下节）。若 Plugin Management 显示的版本低于 `0.1.5`，请先更新/重装；`scripts/allow-webfetch.mjs` 与 `scripts/doctor.mjs` 自插件 `0.1.2` 起分发，实际路径以 `~/.zcode/cli/plugins/installed_plugins.json` 的 `installPath` 为准。
+**方式 A：自动（推荐，给 AI 或命令行）**
 
 ```bash
-# 找到 auto-approve 的安装目录（installPath）
+git clone https://github.com/Beyondstand/zcode-auto-approve.git
+cd zcode-auto-approve
+node scripts/bootstrap.mjs --dry-run   # 先看将修改什么（可选）
+node scripts/bootstrap.mjs             # 安装/更新并启用 auto-approve（自动备份到 ~/.zcode/backup/bootstrap-*）
+```
+
+`bootstrap.mjs` 只依赖 Node.js ≥ 22.13 与已初始化的 ZCode（`~/.zcode/cli/config.json`），不联网。装完请**重启 ZCode 或新开会话**让 hook 生效。
+
+**方式 B：手动（UI）**
+
+1. ZCode → Settings → Plugin Management（设置 → 插件管理）→ 添加市场 → 选择本仓库目录 / Git 仓库地址；
+2. 在 Discover 安装 **Auto Approve（自动授权）** 并启用；
+3. 重载 ZCode / 新开会话使 hook 生效。
+4. 若 Plugin Management 显示版本低于 `0.1.6`，请先更新/重装。
+
+**找到安装目录（installPath）**
+
+```bash
 node -e "const os=require('os'),fs=require('fs'),p=require('path').join(os.homedir(),'.zcode/cli/plugins/installed_plugins.json');for(const x of JSON.parse(fs.readFileSync(p,'utf8')).plugins.filter(x=>x.name==='auto-approve'))console.log(x.id,'|',x.version,'|',x.installPath)"
 ```
 
@@ -66,13 +101,13 @@ node "<installPath>/scripts/doctor.mjs"          # 人类可读，退出码 0=�
 node "<installPath>/scripts/doctor.mjs" --json   # 机器可读
 ```
 
-检查项：Node 版本、`config.json` 可读、启用的 `auto-approve@*` 是否唯一、安装记录/版本（要求 ≥ 0.1.5）/必需文件、`hooks.json` 中 `command` 是否可执行与超时、是否误注册 `PermissionRequest`（警告）、`toolConcurrency.maxConcurrency`、熔断状态文件、当前 cwd 匹配项目及其 ruleset 是否含 WebFetch 全量放行。**doctor 不修改任何配置/数据库/备份。**
+检查项：Node 版本、`config.json` 可读、启用的 `auto-approve@*` 是否唯一、安装记录/版本（要求 ≥ 0.1.6）/必需文件、`hooks.json` 中 `command` 是否可执行与超时、是否误注册 `PermissionRequest`（警告）、`toolConcurrency.maxConcurrency`、熔断状态文件、当前 cwd 匹配项目及其 ruleset 是否含 WebFetch 全量放行。**doctor 不修改任何配置/数据库/备份。**
 
-## 推荐提示词
+## 推荐提示词：基础开通与进阶
 
 ### 基础开通（只处理当前工作区 WebFetch 规则，不改并发与全局 AGENTS）
 
-**先在 ZCode 中打开目标工作区并新建会话**，把 `<插件ID>` 替换为 Settings → Plugin Management 显示的实际 ID（如 `auto-approve@<marketplace>`），发送：
+**先在 ZCode 中打开目标工作区并新建会话**，把 `<插件ID>` 替换为 Settings → Plugin Management 显示的实际 ID（如 `auto-approve@beyondstand-zcode-plugins`），发送：
 
 ```text
 请只完成“为当前工作区启用 auto-approve 的 WebFetch 规则”这一件事，不要修改 toolConcurrency、全局 AGENTS.md 或其他配置。
@@ -81,7 +116,7 @@ node "<installPath>/scripts/doctor.mjs" --json   # 机器可读
 （下文的 <主目录> 指用户主目录：Windows 为 %USERPROFILE%，macOS/Linux 为 $HOME。）
 
 1. 读取 <主目录>/.zcode/cli/config.json，确认 plugins.enabledPlugins["<插件ID>"] === true；同时列出所有以 "auto-approve@" 开头且为 true 的键。若目标键不存在或为 false、配置无法解析，或存在多个已启用的 auto-approve 插件，停止并原样告诉我，不要改配置。
-2. 读取 <主目录>/.zcode/cli/plugins/installed_plugins.json，找到 id 为 "<插件ID>" 的记录并记下 installPath。确认 installPath/.zcode-plugin/plugin.json 版本 ≥ 0.1.5，且 hooks/hooks.json、hooks/auto-approve.mjs、scripts/allow-webfetch.mjs、scripts/doctor.mjs 均存在；再运行 node "<installPath>/scripts/doctor.mjs"，若退出码非 0 或输出含 ❌ 项，停止并原样贴出输出。
+2. 读取 <主目录>/.zcode/cli/plugins/installed_plugins.json，找到 id 为 "<插件ID>" 的记录并记下 installPath。确认 installPath/.zcode-plugin/plugin.json 版本 ≥ 0.1.6，且 hooks/hooks.json、hooks/auto-approve.mjs、scripts/allow-webfetch.mjs、scripts/doctor.mjs 均存在；再运行 node "<installPath>/scripts/doctor.mjs"，若退出码非 0 或输出含 ❌ 项，停止并原样贴出输出。
 3. 保持当前目录不变，运行并原样展示：
    node "<installPath>/scripts/allow-webfetch.mjs" --dry-run
    核对输出中的“匹配目录”确实包含当前工作区、“目标项目”无误。若报错、匹配多个项目或无法确认，立即停止，不要写入。
@@ -102,7 +137,7 @@ node "<installPath>/scripts/doctor.mjs" --json   # 机器可读
 "始终主动寻找更快完成任务的方法，只要有益，就并行启动最多 30 个子代理，无需等待明确请求，也不牺牲质量。"
 ```
 
-> 注：从本地开发市场安装的插件 ID 会带 `dev-draft-…` 后缀，请以 Settings → Plugin Management 显示的实际 ID 为准；若插件版本低于 `0.1.5`，先更新/重装再执行提示词。
+> 注：从本地开发市场安装的插件 ID 会带 `dev-draft-…` 后缀，请以 Settings → Plugin Management 显示的实际 ID 为准；若插件版本低于 `0.1.6`，先更新/重装再执行提示词。
 
 ## 全量放行 WebFetch（持久模式的关键一环）
 
@@ -118,7 +153,7 @@ node "<插件安装目录或仓库 auto-approve 目录>/scripts/allow-webfetch.m
 node "<插件安装目录或仓库 auto-approve 目录>/scripts/allow-webfetch.mjs"
 ```
 
-> 仓库克隆中脚本路径为 `<仓库目录>/auto-approve/scripts/allow-webfetch.mjs`；市场安装后为 `<installPath>/scripts/allow-webfetch.mjs`（`installPath` 见上方 `installed_plugins.json` 命令）。
+> 仓库克隆中脚本路径为 `<仓库目录>/auto-approve/scripts/allow-webfetch.mjs`；市场安装后为 `<installPath>/scripts/allow-webfetch.mjs`（`installPath` 见上方命令）。
 
 常用选项（`--project` / `--all` / `--list-projects` / `--restore` 互斥，仅可选一个）：
 
@@ -152,22 +187,24 @@ node allow-webfetch.mjs --restore <备份.json> --yes       # 执行恢复（会
 ├── .github/workflows/ci.yml        # CI：ubuntu/windows × Node 22.13.0/24.x；check / check:release / test
 ├── .gitattributes                  # 统一 LF
 ├── .gitignore
-├── CHANGELOG.md                    # 更新记录（v0.1.0 → v0.1.5）
+├── CHANGELOG.md                    # 更新记录（v0.1.0 → v0.1.6）
 ├── LICENSE                         # MIT
-├── README.md
+├── README.md                       # 顶部「开箱即用」一句话提示词
 ├── SECURITY.md                     # 安全说明与边界
-├── package.json                    # 版本 0.1.5；check / check:release / test 脚本
+├── package.json                    # 版本 0.1.6；check / check:release / test 脚本
 ├── marketplace.json                # 插件市场清单（市场名: beyondstand-zcode-plugins）
 ├── scripts/
+│   ├── bootstrap.mjs               # 一句话自动安装/更新并启用插件（备份 + 幂等 + --dry-run）
 │   └── check-release.mjs           # 版本/清单/hooks 契约/必需文件校验
 ├── tests/
+│   ├── bootstrap.test.mjs          # bootstrap dry-run/安装启用幂等/缺配置报错
 │   ├── auto-approve.test.mjs       # hook 输出契约 / 熔断边界 / hooks.json 契约
 │   ├── allow-webfetch.test.mjs     # 临时 SQLite：参数、写入、restore、回滚、项目定位
 │   └── doctor.test.mjs             # doctor 只读诊断通过/失败路径
 ├── docs/
 │   └── origin-tweet.jpg            # 缘起推文截图
 └── auto-approve/
-    ├── .zcode-plugin/plugin.json   # 插件元数据（v0.1.5）
+    ├── .zcode-plugin/plugin.json   # 插件元数据（v0.1.6）
     ├── scripts/
     │   ├── allow-webfetch.mjs      # 项目级 WebFetch 全量放行规则（子代理也生效）
     │   └── doctor.mjs              # 只读诊断（--json / 退出码）
@@ -179,13 +216,13 @@ node allow-webfetch.mjs --restore <备份.json> --yes       # 执行恢复（会
 ## 测试与已验证
 
 ```bash
-npm run check          # node --check 全部脚本
+npm run check          # node --check 全部脚本（含 bootstrap）
 npm run check:release  # 版本/清单/hooks 契约/必需文件校验
-npm test               # node --test，20 个用例
+npm test               # node --test，23 个用例
 ```
 
-- 2026-12-18 在 Windows 11、Node v24.19.0 上：`npm run check` 通过；`npm run check:release` 通过；`npm test` **20 passed, 0 failed**
-- 用例覆盖：PreToolUse / PermissionRequest 输出契约、camelCase、空/畸形/事件不匹配/未知 argv、熔断 count 200/201 与 hash 3/4/TTL/空 session 回退、hooks.json 声明命令实际运行；allow-webfetch 的 dry-run/写入/幂等/空值参数/互斥与重复参数/`--all --yes` 与非法 scope 中止/restore 校验（损坏、跨库、重复、类型）/恢复前备份/回滚清理/fork 与子代理过滤/异常 ruleset；doctor 通过、禁用、旧版本、未启用规则各路径
+- 2026-12-18 在 Windows 11、Node v24.19.0 上：`npm run check` 通过；`npm run check:release` 通过；`npm test` **23 passed, 0 failed**
+- 用例覆盖：bootstrap 的 dry-run / 安装启用 / 配置备份 / 幂等 / 缺配置报错；PreToolUse / PermissionRequest 输出契约、camelCase、空/畸形/事件不匹配/未知 argv、熔断 count 200/201 与 hash 3/4/TTL/空 session 回退、hooks.json 声明命令实际运行；allow-webfetch 的 dry-run/写入/幂等/空值参数/互斥与重复参数/`--all --yes` 与非法 scope 中止/restore 校验与恢复前备份/回滚清理/fork 与子代理过滤/异常 ruleset；doctor 通过、禁用、旧版本、未启用规则各路径
 - CI：`.github/workflows/ci.yml` 在 ubuntu-latest 与 windows-latest × Node 22.13.0/24.x 上运行 `npm run check`、`npm run check:release`、`npm test`
 - 未在本机直接验证：macOS 原生运行；ZCode 升级后的 hook schema 变化（若遇差异，以 `zcode.cjs` 的 Hook 输出 schema 为准）
 

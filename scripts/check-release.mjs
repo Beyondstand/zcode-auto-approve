@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// 发布一致性校验：版本号、插件清单、hooks 契约、必需文件、文档版本引用。
+// 发布一致性校验：版本号、插件清单、hooks 契约、必需文件、文档版本引用与开箱即用入口。
 // 用法: node scripts/check-release.mjs  （退出码 0=通过，1=失败）
 import fs from 'node:fs';
 import path from 'node:path';
@@ -58,6 +58,9 @@ const required = [
   'auto-approve/hooks/auto-approve.mjs',
   'auto-approve/scripts/allow-webfetch.mjs',
   'auto-approve/scripts/doctor.mjs',
+  'scripts/bootstrap.mjs',
+  'scripts/check-release.mjs',
+  'tests/bootstrap.test.mjs',
   'tests/auto-approve.test.mjs',
   'tests/allow-webfetch.test.mjs',
   'tests/doctor.test.mjs',
@@ -72,11 +75,16 @@ for (const rel of required) {
 if (fs.existsSync(path.join(root, 'auto-approve', 'test')))
   errors.push('auto-approve/test 不应存在；测试应放在仓库根 tests/ 以避免被打包进插件缓存');
 
-// 文档应引用当前版本
+// 文档应引用当前版本，并包含开箱即用入口
 try {
   const readme = fs.readFileSync(path.join(root, 'README.md'), 'utf8');
   if (!readme.includes(`v${plugin.version}`) && !readme.includes(plugin.version))
     errors.push(`README.md 未出现当前版本 ${plugin.version}`);
+  if (!readme.includes('https://github.com/Beyondstand/zcode-auto-approve'))
+    errors.push('README.md 未包含仓库 GitHub 链接（开箱即用提示词需要）');
+  if (!readme.includes('scripts/bootstrap.mjs'))
+    errors.push('README.md 未提及 scripts/bootstrap.mjs（开箱即用安装入口）');
+  if (!/开箱即用/.test(readme)) errors.push('README.md 缺少「开箱即用」提示词区块');
 } catch {
   /* missing already reported */
 }
@@ -93,4 +101,4 @@ if (errors.length) {
   for (const e of errors) console.error(' - ' + e);
   process.exit(1);
 }
-console.log(`发布校验通过: auto-approve v${plugin.version} (marketplace/package 一致；hooks 契约与必需文件齐全)`);
+console.log(`发布校验通过: auto-approve v${plugin.version} (marketplace/package 一致；hooks 契约、必需文件与开箱即用入口齐全)`);
