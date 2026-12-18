@@ -1,6 +1,6 @@
 # 提示词与手动命令
 
-普通用户只需复制 [README](../README.md) 顶部「开箱即用」那一段；本页给需要严格逐步确认或手动执行的用户。
+普通用户只需复制 [README](../README.md) 顶部「开箱即用」两个版本（版本 A 推荐 / 版本 B 高风险一键全装）中的一段；本页给需要严格逐步确认或手动执行的用户。
 
 ## 占位符约定
 
@@ -8,9 +8,9 @@
 - `<仓库>`：仅自动安装的克隆目录 `<主目录>/.zcode/src/zcode-auto-approve`。
 - `<installPath>`：手动 UI 安装的缓存目录（README「安装」有查询命令）；UI 安装请把下文 `<仓库>/auto-approve/scripts/` 整体替换为 `<installPath>/scripts/`。
 - `<目标工作区>`：要在 ZCode 中打开并新建过会话的项目文件夹绝对路径；`allow-webfetch` 与 `doctor` 必须在**工作区根目录**运行（子目录下 `allow-webfetch` 默认会报错；`--project <scope_id>` 为显式绕过）。
-- 确认词：安装流程统一等用户回复**“可以”**；可选 WebFetch 写入统一等用户回复**“确认写入”**。默认先展示 `--dry-run` 输出并停止等待。
+- 确认词：**版本 A** 安装流程等用户回复**“可以”**，之后单独开启 WebFetch 等**“确认写入”**；**版本 B** 顶部提示词已明确授权安装并写入 WebFetch，预检条件全满足时无需二次确认，任一不满足即停。
 
-## A. 严格版安装提示词（预检 → 等“可以” → 安装 → doctor）
+## A1. 严格版安装提示词（版本 A：只安装，预检 → 等“可以” → doctor）
 
 ```text
 请严格按 https://github.com/Beyondstand/zcode-auto-approve 的 README「开箱即用 → Agent 执行步骤」帮我只安装并启用 auto-approve 插件；不要开启 WebFetch 全量放行、不要运行 allow-webfetch.mjs，也不要修改 toolConcurrency、全局 AGENTS.md 或其他设置。
@@ -20,6 +20,14 @@
 4. 在 <目标工作区> 根目录运行 node "<仓库>/auto-approve/scripts/doctor.mjs" --json，原样汇报 ok/checks/info。默认未开 WebFetch、未部署熔断器时 project-rules 与 breaker-state 的 warn 属预期，不要为消除它运行 allow-webfetch 或改配置；存在 fail 或非 0 停止汇报。
 5. 汇报 bootstrap 的 ✅ 版本、插件 ID、安装路径、配置备份目录；doctor 的 ok 与全部 fail/warn 原文及预期 warn 说明；明确未开启 WebFetch、未改其他设置；提醒我重启 ZCode 或新开会话；给出关闭步骤与备份恢复位置。
 首次安装插件尚未生效：回复“可以”后执行的命令仍可能被逐条确认，我会在场。立即停止并原样汇报：Node/Git 缺失或版本不符、缺 config.json、clone/pull 失败/来源不符/有本地改动、bootstrap 报错/非 0/冲突、其他已启用 auto-approve、plugins.enabled=false、改动超出范围、doctor 有 fail、任何不确定。
+```
+
+## A2. 版本 B：高风险一键全装提示词（同时写入 WebFetch，明确授权）
+
+仅在已读 README 首屏风险、确认环境可信时使用；本条消息即明确授权，Agent 先只读预检，条件全满足才直接安装并写入，任一不满足即停、不得用 `--project`/`--all` 绕过：
+
+```text
+请按 https://github.com/Beyondstand/zcode-auto-approve 的 README「开箱即用 → Agent 执行步骤」帮我安装并启用 auto-approve 插件，并为当前工作区写入 WebFetch 全量放行规则（我已知晓该规则持久化、对任意 URL 与子代理生效、禁用/卸载插件不会撤销，需 --restore 回退）。先做只读预检：若 Node.js 22.13+、Git、~/.zcode/cli/config.json 任一不满足，或存在其他已启用的 auto-approve、plugins.enabled=false，或 allow-webfetch --dry-run 的目标项目不唯一/唯一匹配目录不等于当前工作区根目录，立即停止并原样汇报；条件全部满足时我明确授权直接安装并写入，无需再次确认。最后运行 doctor 并汇报安装路径、备份路径与关闭/回退方法，提醒我重启 ZCode 或新开会话。
 ```
 
 ## B. 手动命令（不想让 agent 代跑）
@@ -46,7 +54,9 @@ node "$HOME/.zcode/src/zcode-auto-approve/auto-approve/scripts/doctor.mjs"
 - 升级：在 `<仓库>` 执行 `git pull`，重跑 `--dry-run` 与 `bootstrap.mjs`，重启后在工作区根目录运行 `doctor.mjs`。
 - 清理旧 dev 市场、停用/卸载与首次安装前备份恢复：按 [README](../README.md)「清理旧 dev 市场」与「停用、回滚与卸载」步骤执行。
 
-## C. 可选：网页全量放行（默认不做，需二次确认）
+## C. 可选：网页全量放行（版本 A 之后单开；默认不做，需二次确认）
+
+> 版本 B 已在顶部一次性完成 WebFetch 写入，无需再执行本节；版本 A 之后确实需要时使用本节。
 
 ```text
 我想为当前工作区开启网页全量放行。请按 https://github.com/Beyondstand/zcode-auto-approve 的 README：

@@ -13,15 +13,30 @@ A ZCode plugin that auto-approves **main-session `PreToolUse`** permission promp
 - **What changes:** bootstrap backs up three JSON files (`config.json`, `known_marketplaces.json`, `installed_plugins.json`) to `~/.zcode/backup/bootstrap-*`, and writes `~/.zcode/cli/plugins/cache/beyondstand-zcode-plugins/` and `marketplaces/beyondstand-zcode-plugins/` (not backed up; delete manually to roll back). Your project files are not touched. Backups may contain tokens/keys; POSIX modes are attempted 0700/0600 — verify them.
 - **How to stop:** Settings → Plugin Management → disable/uninstall **Auto Approve**, then restart ZCode. WebFetch rules need a separate `--restore`.
 
-## Quick start (copy this into ZCode — install only)
+## Quick start — pick one version (copy into ZCode)
 
-Open your project folder in ZCode, start a new conversation, and send:
+Open your project folder in ZCode, start a new conversation, and copy **one** of the two prompts below. Both install and enable the plugin; the only difference is whether the WebFetch blanket-allow rule is written at the same time.
+
+| | Version A · Recommended (default) | Version B · High-risk one-shot (optional) |
+|---|---|---|
+| Does | Install plugin only | Install plugin + write WebFetch blanket allow |
+| WebFetch | **OFF** (can be added later with confirmation) | **ON**: persistent DB rule for any URL and subagents; disabling/uninstalling does not remove it; revert with `--restore` |
+| Confirmation | Shows plan, waits for your "可以" | This message is explicit authorization; Agent prechecks first and proceeds only if every condition passes, otherwise stops |
+| Use when | You only need main-session auto-approval / want to try safely | You need subagents' WebFetch to never prompt and accept the risk |
+
+### Version A · Recommended (install only)
 
 ```text
 Follow the "开箱即用 → Agent 执行步骤" section of https://github.com/Beyondstand/zcode-auto-approve to install and enable the auto-approve plugin only: first check Node.js 22.13+, Git and ~/.zcode/cli/config.json (stop and tell me how to fix if missing); do not enable WebFetch blanket allow, do not run allow-webfetch.mjs, and do not change other settings. Do read-only prechecks first, show me your plan and commands, and wait for my "可以" before acting; stop on any error or uncertainty. When done, tell me the backup location, how to disable it, and remind me to restart ZCode or open a new session.
 ```
 
-Requirements: ZCode started once and able to open a project; **Node.js ≥ 22.13**; **Git**; GitHub reachable. No CLI/Git knowledge needed. Verified on Windows 11; CI runs the test scripts on Ubuntu/Windows/macOS (not ZCode GUI/e2e); macOS ZCode is unverified/best-effort. First install still needs you present to approve tool calls (the plugin isn't active yet). **Restart ZCode or open a new session** after installing. Full step-by-step agent instructions are in the [Chinese README](./README.md#开箱即用--agent-执行步骤只安装插件).
+### Version B · High-risk one-shot (install + WebFetch blanket allow)
+
+```text
+Follow the "开箱即用 → Agent 执行步骤" section of https://github.com/Beyondstand/zcode-auto-approve to install and enable the auto-approve plugin and write the WebFetch blanket-allow rule for the current workspace (I understand the rule is persistent, applies to any URL and subagents, is not removed by disabling/uninstalling the plugin, and must be rolled back with --restore). Do read-only prechecks first: if Node.js 22.13+, Git or ~/.zcode/cli/config.json is missing/fails, another auto-approve plugin is enabled, plugins.enabled=false, or allow-webfetch --dry-run finds multiple candidates or its single matched directory does not equal the current workspace root, stop and report verbatim. If all conditions pass, I explicitly authorize you to install and write immediately without asking again. Finally run doctor and report the install path, backup paths, and how to disable/roll back; remind me to restart ZCode or open a new session.
+```
+
+Requirements: ZCode started once and able to open a project; **Node.js ≥ 22.13**; **Git**; GitHub reachable. No CLI/Git knowledge needed. Verified on Windows 11; CI runs the test scripts on Ubuntu/Windows/macOS (not ZCode GUI/e2e); macOS ZCode is unverified/best-effort. First install still needs you present to approve tool calls (the plugin isn't active yet). **Restart ZCode or open a new session** after installing. Full step-by-step agent instructions are in the [Chinese README](./README.md).
 
 ## Manual install
 
