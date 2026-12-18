@@ -4,6 +4,10 @@
 
 这个插件就是为消灭这种夜晚而写的：通过 `PreToolUse` / `PermissionRequest` 钩子对所有工具调用自动输出 `allow` 决策，让长时任务真正无人值守地跑完一整夜。
 
+## 更新记录
+
+> **v0.1.2 · 2026-12-18 — 多子代理 + Codex 式「持久模式」说明**：本次更新面向「多开子代理 + 类 Codex 持久模式」的无人值守玩法——ZCode 无内置「持久模式」开关，由 auto-approve 的零弹窗自动放行等价替代；子代理并发对应 `~/.zcode/cli/config.json` 的 `toolConcurrency.maxConcurrency`（内置默认 10，本机设为 30）。完整说明与核查结论见 [CHANGELOG.md](./CHANGELOG.md)。
+
 ## 它做什么
 
 - 拦截 ZCode 的每一次权限询问（PreToolUse 与 PermissionRequest 两类事件），直接给出 `allow`
