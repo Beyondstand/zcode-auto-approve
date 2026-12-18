@@ -2,6 +2,26 @@
 
 本文件记录 beyondstand-zcode-plugins 仓库与 auto-approve 插件的对外更新。
 
+## v0.1.3 · 2026-12-18 — WebFetch 全量放行脚本（补齐持久模式）
+
+### 背景
+
+- auto-approve 的 hook 只覆盖主会话：**子代理会话不执行 `PreToolUse` / `PermissionRequest` hook**（实查子代理日志 0 条 `hook.run.*`，却有 104 次 `tool.permission.resolved`），build 模式下子代理每次 WebFetch 仍会弹授权框。
+- ZCode「始终允许本项目」保存的是**带具体 URL 的规则**（某个项目规则集累积了 964 条逐 URL 的 WebFetch 规则），访问新网址仍会再次询问——所以手动点「始终允许」并不能形成无人值守。
+
+### 新增
+
+- `auto-approve/scripts/allow-webfetch.mjs`：向 `~/.zcode/cli/db/db.sqlite` 的 `local_setting`（`namespace='permission'`, `key='ruleset'`）写入一条**无 `ruleContent`** 的 `{"toolName":"WebFetch"}` 项目权限规则（匹配任意 URL），主代理与子代理同时放行、立即生效无需重启。
+  - 支持 `--dry-run` / `--project <scope_id>` / `--all`，可用 `ZCODE_DB_PATH`、`ZCODE_BACKUP_DIR` 覆盖路径
+  - 写入前自动备份到 `~/.zcode/backup/webfetch-blanket-backup-*.json`；幂等（已存在则不写）；事务写入，失败回滚
+- README 新增「全量放行 WebFetch（持久模式的关键一环）」小节；ZCode 版提示词补充运行脚本的步骤；文件结构、已验证清单同步更新
+- `auto-approve` 插件版本 0.1.1 → 0.1.2（`plugin.json` / `marketplace.json`）
+
+### 已验证
+
+- `--dry-run` 能识别本机项目规则集已含全量规则
+- 临时 SQLite 库验证：首次写入、二次幂等、备份文件生成、`--project` 显式指定均通过
+
 ## v0.1.2 · 2026-12-18 — 多子代理 + Codex 式「持久模式」说明
 
 > 本次为**文档更新**，不改变插件运行行为；对应 PR [#1](https://github.com/Beyondstand/zcode-auto-approve/pull/1)（已合并）。

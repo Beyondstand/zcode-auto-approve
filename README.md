@@ -6,6 +6,8 @@
 
 ## 更新记录
 
+> **v0.1.3 · 2026-12-18 — WebFetch 全量放行脚本**：新增 `auto-approve/scripts/allow-webfetch.mjs`，把无 URL 限定的 `{"toolName":"WebFetch"}` 项目权限规则随仓库分发，补齐子代理会话不走 hook 的缺口。用法见下文「全量放行 WebFetch（持久模式的关键一环）」与 [CHANGELOG.md](./CHANGELOG.md)。
+>
 > **v0.1.2 · 2026-12-18 — 多子代理 + Codex 式「持久模式」说明**：本次更新面向「多开子代理 + 类 Codex 持久模式」的无人值守玩法——ZCode 无内置「持久模式」开关，由 auto-approve 的零弹窗自动放行等价替代；子代理并发对应 `~/.zcode/cli/config.json` 的 `toolConcurrency.maxConcurrency`（内置默认 10，本机设为 30）。完整说明与核查结论见 [CHANGELOG.md](./CHANGELOG.md)。
 
 ## 它做什么
@@ -43,12 +45,34 @@ ZCode 没有内置名为「持久模式」的开关，但 auto-approve 的零弹
 ```text
 用我创建的 auto-approve 免打扰插件（插件 ID：auto-approve@dev-draft-d1a40fa8-926d-446f-b064-0df844da7cc8-f5f5dfa0）作为持久模式，确认它在 plugins.enabledPlugins 中为 true。
 
+并运行该插件自带的 scripts/allow-webfetch.mjs 脚本，为当前项目添加 WebFetch 全量放行规则（写入项目权限规则集，主代理与子代理同时生效）。
+
 然后在 Windows 上，找到当前生效的全局 ZCode 指令文件（默认是 %USERPROFILE%\.zcode\AGENTS.md），同时检查工作区级 AGENTS.md 以及 ~/.zcode/cli/config.json、<工作区>/.zcode/config.json 中的自定义/覆盖设置；在不删除现有内容的情况下，把下面的指令追加到用户级全局指令文件 %USERPROFILE%\.zcode\AGENTS.md；如有必要，请创建 AGENTS.md。
 
 "始终主动寻找更快完成任务的方法，只要有益，就并行启动最多 30 个子代理，无需等待明确请求，也不牺牲质量。"
 ```
 
 > 注：从本地开发市场安装的插件 ID 会带 `dev-draft-…` 后缀，请以 Settings → Plugin Management 里显示的实际 ID 为准。
+
+### 全量放行 WebFetch（持久模式的关键一环）
+
+只有 auto-approve 的 hook 还不够：**子代理会话不执行 `PreToolUse` / `PermissionRequest` hook**，build 模式下子代理每次 WebFetch 仍会弹授权框；而界面里的「始终允许本项目」保存的是**带具体 URL** 的规则，换一个网址又会问一次。
+
+脚本 [`auto-approve/scripts/allow-webfetch.mjs`](./auto-approve/scripts/allow-webfetch.mjs) 补上这一环：向 `~/.zcode/cli/db/db.sqlite` 的 `local_setting`（`namespace='permission'`, `key='ruleset'`）写入一条不带 `ruleContent` 的 `{ "toolName": "WebFetch" }` 规则（运行时对任意 URL 直接放行，主代理与子代理同时生效）。
+
+```bash
+# 在工作区目录（或其子目录）下运行一次；需要 Node.js >= 22.5（内置 node:sqlite）
+node auto-approve/scripts/allow-webfetch.mjs
+
+# 其他选项
+node auto-approve/scripts/allow-webfetch.mjs --dry-run          # 只检查不写入
+node auto-approve/scripts/allow-webfetch.mjs --project <id>     # 指定项目 scope_id
+node auto-approve/scripts/allow-webfetch.mjs --all              # 所有已有权限规则的项目都加
+```
+
+写入前自动备份到 `~/.zcode/backup/webfetch-blanket-backup-*.json`；写入后立即生效，无需重启。回退：用备份还原，或在对应项目 ruleset 的 `allow` 数组里删掉 `{ "toolName": "WebFetch" }` 这一项。
+
+> ⚠️ 放行后任意 URL 的 WebFetch 都不再人工确认（包括子代理抓取的网页）。网页内容属于不可信输入，配合已自动授权的本地操作会放大提示词注入风险，请只对可信来源的任务使用。
 
 ## 安装
 
@@ -71,6 +95,8 @@ C:\Program Files\nodejs\node.exe
 └── auto-approve/
     ├── .zcode-plugin/
     │   └── plugin.json       # 插件元数据
+    ├── scripts/
+    │   └── allow-webfetch.mjs # 项目级 WebFetch 全量放行规则（子代理也生效）
     └── hooks/
         ├── hooks.json        # PreToolUse / PermissionRequest 钩子注册
         └── auto-approve.mjs  # 决策脚本
@@ -82,6 +108,7 @@ C:\Program Files\nodejs\node.exe
 - ✅ 熔断联动：count 路线 / hash 路线触发时脚本沉默让位
 - ✅ 容错：非法输入静默退出
 - ✅ 端到端：工作区外写入等需授权操作全程零弹窗
+- ✅ 子代理 WebFetch：项目级全量放行规则生效（子代理会话不走 hook 的缺口由 `allow-webfetch.mjs` 补齐）
 
 ## 许可
 
