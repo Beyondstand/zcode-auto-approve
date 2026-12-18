@@ -8,68 +8,64 @@
 - v0.1.3 Release（WebFetch 脚本）→ 插件 0.1.2
 - 自 v0.1.4 起，仓库 Release 版本与 auto-approve 插件版本保持一致
 
-## v0.1.7 · 2026-12-18 — 上手成本优化：表述与文档重构（插件 0.1.6 → 0.1.7）
+## v0.1.8 · 2026-12-18 — 第二轮上手成本评分优化（插件 0.1.7 → 0.1.8）
 
-来自 5 位模拟用户仅凭 GitHub 链接的独立评测（修复前评分：小白 3.5/10、回访维护 4/10、AI 代理执行者 5/10、资深开发者 5.5/10、谨慎安全用户 6/10，均分约 4.8）。
+5 位模拟用户对 v0.1.7 的二轮评分：小白 6/10（上轮 3.5）、资深开发者 7.0（5.5）、AI 代理执行者 7.5（5.0）、谨慎安全用户 7.5（6.0）、回访维护用户 7.0（4.0）；均分 7.0（上轮 4.8）。针对二轮报告中的剩余 P1 继续优化：
 
 ### 文档与表述
 
-- **首屏重排**：标题下先给「先看风险（30 秒）」摘要（不内置熔断器、主会话自动放行范围、子代理边界、WebFetch 持久规则、备份仅配置、禁止场景），再给默认提示词；更新记录/版本表/文件结构/测试明细移出首屏。
-- **默认提示词改为只安装插件**：去掉预授权的 WebFetch 写入与“本次已授权”；改为「先检查 Node/Git → 给计划 → 等用户回复『可以』→ 安装 → 报告备份与关闭方式」；固定克隆路径 `<主目录>/.zcode/src/zcode-auto-approve`，明确首次安装仍需本人在场确认、装完重启 ZCode/新开会话。
-- **WebFetch 全量放行拆为独立可选节（默认不做）**：先 `--dry-run`，仅当目标项目唯一且唯一匹配目录与当前工作区根目录一致才允许写入，等用户回复“确认写入”后执行；补充多项目、`--all`、`--restore` 破坏性说明。
-- **新增「发送后会发生什么」「这些情况先停」「升级与版本确认」「停用与回滚 / 卸载」「排障」小节**：补齐 `git pull` 升级步骤、旧 dev 市场/重复启用清理、禁用/卸载步骤、bootstrap 三份 JSON 备份恢复、WebFetch 备份清单与密钥清理提示、doctor cwd 要求与 warning 解读、超时/仍弹窗/GUI PATH 排查。
-- **长内容拆分**：新增 `docs/PROMPTS.md`（严格逐步确认版提示词、手动命令、可选 WebFetch/进阶并发与全局指令提示词、占位符约定）、`docs/DEVELOPMENT.md`（文件结构、测试/CI、关键设计约定、版本映射、发布清单）、`README.en.md`（简短英文入口）；README 保持首屏速查与链接。
-- 首次出现术语时给中文解释；README 顶部不再重复 CHANGELOG 与完整安全长文（链接到 SECURITY.md/CHANGELOG.md）。
+- **首屏「30 秒判断」卡**：用后果和范围描述（主会话运行命令/改文件自动同意、对所有 ZCode 项目生效、无自动刹车）；补充熔断器 fail-open（状态缺失/损坏/过期继续放行、只覆盖 Edit/Write/Bash）、**禁止场景**（不可信网页/issue/文档驱动的任务不要无人值守自动授权）、改哪些文件（3 份 JSON 备份 + cache/marketplaces 不备份）、怎么停（直接写出入口）。
+- **默认提示词再精简**（去掉路径/命令/占位符，只保留 GitHub 链接、先检查 Node/Git/config、只安装、等“可以”、有错就停、报告备份与关闭方式、提醒重启）；确认词统一为“可以”。
+- **新增 README「开箱即用 → Agent 执行步骤（只安装插件）」**：只读预检（Node/Git/config/plugins.enabled/启用条目/仓库来源与本地改动）→ 给计划等“可以” → clone/pull 与 bootstrap `--dry-run`/正式安装（冲突/⚠️/非 0 即停）→ 工作区根目录 `doctor --json`（说明 **默认未开 WebFetch/未部署熔断器时 `project-rules` 与 `breaker-state` 的 warn 属预期**）→ 固定汇报清单与立即停止条件；补充首次安装插件尚未生效需本人在场说明。
+- **路径约定前置**：统一 `<主目录>`、`<仓库>`（仅自动安装）、`<installPath>`（UI 安装时替换 `<仓库>/auto-approve/scripts/`）、`<目标工作区>`；命令不再依赖 `~` 展开。
+- **平台/命令说明**：明确 Windows 11 人工验证；CI 在 Ubuntu/Windows/macOS 跑脚本测试（非 GUI/端到端）；macOS ZCode 未原生验证；命令块默认 bash，Windows 推荐 Git Bash，PowerShell 不支持 `&&`/`mkdir -p`；`/usr/bin/env` 方案仅限 macOS/Linux。
+- **升级与卸载细节**：卸载恢复配置须选**首次安装前最早一份** `bootstrap-*` 备份（不要用升级时的备份）；多项目 `--restore` 需分别恢复、日志命令用 `ls -lt` 选实际文件（不要把带 `*` 的引号路径原样执行）、备份中项目已删除会整体拒绝、`--all` 只处理已有 ruleset 项目；新增独立「清理旧 dev 市场 / 重复条目」完整步骤（`enabledPlugins`、`installed_plugins`、`known_marketplaces`、旧 cache/marketplace）；补充备份权限/清理命令、cache 两处完整路径、超时/doctor 检查名（`:event` 后缀、`plugins-enabled`）与版本回退说明。
+- **README 结构减重**：合并「它做什么」到 30 秒卡；手动命令行下沉到 `docs/PROMPTS.md` B；README 保留安装、可选 WebFetch、升级、停用回滚、排障与文档索引。
+- **SECURITY.md 重写**：补齐默认 bootstrap 修改范围/非事务/备份权限、熔断器 fail-open 与仅覆盖 Edit/Write/Bash、子代理 task_type 列表、WebFetch restore 全部语义、三类备份清单与密钥清理、隐私与 WAL sidecar、已知边界。
+- **README.en.md 同步**：声明中文 README 为准；更新安全摘要（fail-open、禁止场景、备份范围）、升级/卸载/最早备份与三份 JSON 目标路径、旧 dev 清理指引。
+- **docs/DEVELOPMENT.md**：版本映射加入 v0.1.8、测试数 26、CI 覆盖 macOS、修正 fail-open/doctor PATH 等表述。
 
-### 脚本小修（配套表述真实准确）
+### 脚本与测试小修
 
-- `scripts/bootstrap.mjs`：启动前预检 Node ≥ 22.13；`--dry-run` 显示当前已装版本 → 目标版本、缓存/市场/备份目录与冲突插件；若检测到其他已启用 `auto-approve@*` 或 `config.plugins.enabled=false` 则**中止且不写入**（不再只警告后继续）。
-- `auto-approve/scripts/doctor.mjs`：`--json` 增加 `info`（`pluginId`/`installPath`/`version`/`projectId`/`rules`/`webfetchBlanket`/`maxConcurrency`）；新增 `plugins.enabled=false` 失败检查；最低插件版本要求更新为 0.1.7。
-- `auto-approve/scripts/allow-webfetch.mjs`：`--restore` 拒绝缺少 `dbPath` 的备份（需显式 `--allow-cross-db`）；支持 `ZCODE_HOME`，与 `ZCODE_DB_PATH`/`ZCODE_BACKUP_DIR` 一致。
-- 新增回归测试：bootstrap 冲突中止不写文件、restore 拒绝缺 `dbPath` 备份；测试总数 23 → 25。
-- 版本统一 0.1.7：`plugin.json` / `marketplace.json` / `package.json`；`check-release` 校验新增文档与开箱即用入口。
+- `scripts/bootstrap.mjs`：`--dry-run` 同样检查 `plugins.enabled=false` 与其他已启用 `auto-approve@*`，冲突时输出 ⚠️ 并返回退出码 2（不写文件）；POSIX 下备份目录/文件尽力设 0700/0600；成功输出第 2 条注明在目标工作区根目录运行 doctor，第 3 条改为「可选、默认不做」的 WebFetch 提示，不再推荐开启；头部注释同步。
+- `auto-approve/scripts/doctor.mjs`：`info` 增加 `cwd`/`matchedDirs`；多个已启用 auto-approve 由 warn 改为 fail；无 ruleset 的提示改为「默认无需开启 WebFetch；如确需见 README 可选章节」。
+- `auto-approve/scripts/allow-webfetch.mjs`：默认（无 `--project`/`--all`）仅在当前目录等于唯一匹配的工作区根目录时允许写入，子目录报错并提示 cd 到根目录或显式 `--project`；多个候选不再自动猜项目。
+- 新增/更新测试：bootstrap `--dry-run` 冲突与 `plugins.enabled=false` 返回 2 且不写；allow-webfetch 仅在根目录匹配、子目录报错、fork 有效/子代理排除；测试总数 25 → 26。
+- `doctor` 最低版本要求 0.1.8；`plugin.json` / `marketplace.json` / `package.json` 版本 0.1.8；CI 增加 macOS 测试矩阵。
+
+## v0.1.7 · 2026-12-18 — 上手成本优化：表述与文档重构（插件 0.1.6 → 0.1.7）
+
+来自 5 位模拟用户仅凭 GitHub 链接的独立评测（修复前：小白 3.5、回访维护 4、AI 执行者 5、资深开发者 5.5、谨慎安全用户 6，均分 4.8）。
+
+- 首屏风险摘要前置；默认提示词改为只安装、先检查、等“可以”、不预授权 WebFetch；固定克隆路径
+- WebFetch 全量放行拆为独立可选节（先 dry-run、唯一匹配目录==工作区根目录、等“确认写入”）
+- 新增升级、停用回滚/卸载、排障、发送后说明；`docs/PROMPTS.md`、`docs/DEVELOPMENT.md`、`README.en.md` 拆分
+- bootstrap 预检 Node 版本、显示当前→目标版本与冲突，冲突或 `plugins.enabled=false` 时中止不写入；doctor `--json` 增加 `info` 并检查 `plugins.enabled=false`；allow-webfetch 拒绝缺 `dbPath` 备份、支持 `ZCODE_HOME`；测试 23 → 25
+- 版本统一 0.1.7
 
 ## v0.1.6 · 2026-12-18 — 开箱即用：一句话提示词 + 自动安装引导（插件 0.1.5 → 0.1.6）
 
-### 新增
-
-- **`scripts/bootstrap.mjs`**：克隆仓库后一条命令完成 auto-approve 安装/更新并启用（备份 config/known_marketplaces/installed_plugins 到 `~/.zcode/backup/bootstrap-<时间戳>/`；复制插件到 cache 与 marketplaces；更新注册表与 `config.plugins.enabledPlugins`；支持 `--dry-run`、幂等、重复启用警告）
-- README 顶部新增「🚀 开箱即用：复制这句话发给 ZCode」（v0.1.7 已改写为默认只安装）
-- `tests/bootstrap.test.mjs`：测试总数 20 → 23
-- `doctor` 最低版本 0.1.6；plugin/marketplace/package 统一 0.1.6
+- 新增 `scripts/bootstrap.mjs`（备份/幂等/`--dry-run`）、README 顶部开箱即用提示词、`tests/bootstrap.test.mjs`；测试 20 → 23；版本 0.1.6
 
 ## v0.1.5 · 2026-12-18 — 第二轮 5 路审查后的修复与产品化（插件 0.1.4 → 0.1.5）
 
-第二轮独立审查评分（修复前）：发布工程 6/10、安全回归 4/10、产品化 5.5/10、测试边界 7/10、运行时契约 6.5/10。
+第二轮审查修复前评分：发布工程 6/10、安全回归 4/10、产品化 5.5/10、测试边界 7/10、运行时 6.5/10。
 
-### 安全修复
-
-- **默认移除 `PermissionRequest` hook 注册**：ZCode 对该事件多 hook 结果后写覆盖；插件排在 config/workspace hook 之后会覆盖前序 deny。现只注册 `PreToolUse`；脚本保留 schema 实现但默认不注册。
-- **allow-webfetch.mjs 参数加固**：`--project=` / `--restore=` 空值不再绕过校验；`--project` / `--all` / `--list-projects` / `--restore` 互斥；拒绝重复 `--project`/`--restore`；`--allow-cross-db` 仅用于 `--restore`。
-- **`--restore` 全面加固**：校验 `oldValue` ruleset、`schemaVersion`、拒绝重复 `scope_id`、限制文件大小/行数；默认拒绝 `dbPath` 不匹配（需 `--allow-cross-db`）；写入需 `--yes`；恢复前校验项目活跃并生成 `webfetch-pre-restore-backup-*.json`；提交成功才打印 `[已还原]`。
-- **`--all`**：校验 `scope_id` 合规，不合规即中止不生成不可恢复备份；非 dry-run 需 `--yes`。
-- **项目定位**：按 `task_type` 排除 `subagent_child` / `workflow_child` / `nested_workflow_child`（保留 `fork` 与 side-chat），移除 5000 行上限；`projectExists` 只认活跃主会话或既有 ruleset。
-- **事务与输出**：回滚删除本次孤立备份；非 dry-run 不再提前打印 `[将添加]`；`sessionId` 回退与熔断器一致（`||`）；未知事件参数静默。
-
-### 跨平台与发布工程
-
-- `hooks.json` 的 `command` 改为 `"node"`（PATH + PATHEXT 解析），`timeoutMs` 15000
-- 测试移至仓库根 `tests/`；新增 `scripts/check-release.mjs`；CI 加固（Node 22.13.0/24.x × ubuntu/windows、tag 触发、permissions/concurrency/timeout、actions v5）；`package.json` 元数据、`.gitattributes`、`SECURITY.md`
-- 新增只读 `doctor.mjs`（`--json`、退出码）；`--dry-run` 输出 cwd/匹配目录/规则数
-- README 重写基础/进阶提示词与安全边界；版本统一 0.1.5
+- 默认不再注册 `PermissionRequest`（避免后置 allow 覆盖前序 deny）；只保留 `PreToolUse`
+- allow-webfetch 参数空值/动作互斥/重复校验；`--restore` 全量校验+跨库保护+恢复前备份+`--yes`；`--all` scope 校验；保留 fork、排除子代理、移除 5000 行上限；回滚清理孤立备份；`--dry-run` 输出 cwd/匹配目录/规则数
+- `hooks.json` 改跨平台 `command: "node"`，`timeoutMs` 15000；测试移至根 `tests/`；新增 `check-release`、CI 加固、`package.json` 元数据、`.gitattributes`、`SECURITY.md`；新增只读 `doctor.mjs`；版本统一 0.1.5
 
 ## v0.1.4 · 2026-12-18 — 5 路独立审查后的修复与加固（插件 0.1.2 → 0.1.4）
 
 修复前评分：安全 3/10、功能 4/10、跨平台 5/10、文档 5.5/10、集成 4/10。
 
-- PermissionRequest 输出 schema 修复（v0.1.5 起默认不注册）；hook `timeoutMs` 3000 → 15000；空/null/数组/事件不匹配静默退出；顶层 try/catch；stdout 写完成再退出
-- `allow-webfetch.mjs` 重写：事务、只读 dry-run、`--restore`、`--list-projects`、参数/空值校验、严格 ruleset 校验；Node 版本 22.13
-- 新增 `package.json`、16 个 `node --test` 用例与 CI；README 重写安全边界/安装/回退；版本 0.1.4
+- PermissionRequest 输出 schema 修复（v0.1.5 起默认不注册）；hook `timeoutMs` 3000 → 15000；空/null/数组/事件不匹配静默；顶层容错；stdout 写完再退出
+- allow-webfetch 事务/只读 dry-run/`--restore`/`--list-projects`/参数与 ruleset 校验；Node 22.13
+- 新增 `package.json`、16 个测试与 CI；README 重写；版本 0.1.4
 
 ## v0.1.3 · 2026-12-18 — WebFetch 全量放行脚本（补齐持久模式）
 
 - 新增 `auto-approve/scripts/allow-webfetch.mjs`：向 `local_setting`（`permission/ruleset`）写入无 `ruleContent` 的 `{"toolName":"WebFetch"}` 项目规则，主代理与子代理同时生效、立即生效无需重启
-- 背景：子代理会话不执行 hook；界面「始终允许本项目」只保存逐 URL 规则
 - 插件版本 0.1.1 → 0.1.2
 
 ## v0.1.2 · 2026-12-18 — 多子代理 + Codex 式「持久模式」说明
@@ -78,8 +74,7 @@
 
 ## v0.1.1 · 2026-11-19 — 熔断阈值调整（无人值守优先）
 
-- `auto-approve.mjs` 与 `circuit-breaker.mjs` 同步：`ASK_AFTER` 15 → 200，`DENY_AFTER` 30 → 800；同输入重复 >3 次死循环拦截不变
-- 插件版本 0.1.0 → 0.1.1
+- `auto-approve.mjs` 与 `circuit-breaker.mjs` 同步：`ASK_AFTER` 15 → 200，`DENY_AFTER` 30 → 800；同输入重复 >3 次死循环拦截不变；插件版本 0.1.0 → 0.1.1
 
 ## v0.1.0 · 2026-11-19 — 首次发布
 

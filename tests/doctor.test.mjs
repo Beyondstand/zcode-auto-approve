@@ -11,7 +11,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DOCTOR = path.join(ROOT, 'auto-approve', 'scripts', 'doctor.mjs');
 const PLUGIN_ROOT = path.join(ROOT, 'auto-approve');
 
-function makeHome({ version = '0.1.7', enabled = true, blanket = true } = {}) {
+function makeHome({ version = '0.1.8', enabled = true, blanket = true } = {}) {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'auto-approve-doctor-'));
   const ws = path.join(home, 'workspace');
   fs.mkdirSync(ws, { recursive: true });
@@ -107,7 +107,7 @@ test('doctor：未启用插件 / 版本过低 / 规则未启用时给出明确�
   const r2 = runDoctor(old);
   assert.equal(r2.status, 1);
   assert.match(r2.stdout, /❌ \[plugin-version:/);
-  assert.match(r2.stdout, /要求 ≥ 0\.1\.7/);
+  assert.match(r2.stdout, /要求 ≥ 0\.1\.8/);
 
   const noBlanket = makeHome({ blanket: false });
   t.after(noBlanket.cleanup);

@@ -13,8 +13,8 @@
 //   6. 更新 installed_plugins.json（安装记录）
 //   7. 把 config.json 的 plugins.enabledPlugins["auto-approve@<marketplace>"] 设为 true
 //
-// 脚本只负责“安装并启用”；WebFetch 全量放行规则请随后按 README 用 allow-webfetch.mjs 添加，
-// 并用 doctor.mjs 只读检查。安装 hook 后需重启 ZCode / 新开会话才会加载。
+// 脚本只负责“安装并启用”；WebFetch 全量放行默认关闭，仅在用户明确要求时按 README 可选节添加，
+// 并用 doctor.mjs 只读检查（在目标工作区根目录运行）。安装 hook 后需重启 ZCode / 新开会话才会加载。
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
@@ -125,6 +125,7 @@ export function runCli(argv = process.argv.slice(2)) {
         )
       : null;
     const currentVersion = prevRec?.version || '(未安装)';
+    const pluginsDisabled = configExisting.plugins?.enabled === false;
 
     if (opts.dryRun) {
       console.log('[dry-run] 将安装 auto-approve ' + version + '（当前已安装: ' + currentVersion + '）');
@@ -135,17 +136,28 @@ export function runCli(argv = process.argv.slice(2)) {
       console.log('[dry-run] 配置备份目录: ' + display(backupDir));
       if (otherEnabled.length)
         console.log('[dry-run] ⚠️ 检测到其他已启用的 auto-approve 插件: ' + otherEnabled.join(', ') + '（正式运行将中止）');
+      if (pluginsDisabled) console.log('[dry-run] ⚠️ config.plugins.enabled=false（正式运行将中止）');
+      if (otherEnabled.length || pluginsDisabled) return 2;
       return 0;
     }
     if (otherEnabled.length)
       throw new Error(
         `检测到其他已启用的 auto-approve 插件: ${otherEnabled.join(', ')}；请先在 Plugin Management 禁用旧版本后重试（未做任何修改）。`,
       );
-    if (configExisting.plugins?.enabled === false)
+    if (pluginsDisabled)
       throw new Error('config.plugins.enabled 为 false（插件全局被禁用）；请先启用插件功能后重试（未做任何修改）。');
-    fs.mkdirSync(backupDir, { recursive: true });
+    fs.mkdirSync(backupDir, { recursive: true, mode: 0o700 });
+    try {
+      fs.chmodSync(backupDir, 0o700);
+    } catch {}
     for (const f of [CONFIG, KNOWN, INSTALLED]) {
-      if (fs.existsSync(f)) fs.copyFileSync(f, path.join(backupDir, path.basename(f)));
+      if (fs.existsSync(f)) {
+        const dest = path.join(backupDir, path.basename(f));
+        fs.copyFileSync(f, dest);
+        try {
+          fs.chmodSync(dest, 0o600);
+        } catch {}
+      }
     }
 
     // 1) 复制插件与市场缓存
@@ -235,8 +247,8 @@ export function runCli(argv = process.argv.slice(2)) {
     console.log('');
     console.log('下一步：');
     console.log('  1. 重启 ZCode 或新开会话，让插件 hook 生效');
-    console.log(`  2. 运行 node "${path.join(cacheDir, 'scripts', 'doctor.mjs')}" 检查安装状态`);
-    console.log('  3. 按 README 用 allow-webfetch.mjs --dry-run 核对后为当前项目添加 WebFetch 全量放行');
+    console.log(`  2. 在目标工作区根目录运行 node "${path.join(cacheDir, 'scripts', 'doctor.mjs')}" 检查安装状态`);
+    console.log('  3. （可选，默认不做）仅当确实需要“子代理打开任意 URL 也免确认”时，再按 README「可选：网页全量放行」先 --dry-run 核对并另行确认');
     return 0;
   } catch (e) {
     console.error(`失败: ${e instanceof Error ? e.message : String(e)}`);

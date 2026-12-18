@@ -4,7 +4,7 @@
     {
       "name": "auto-approve",
       "source": "./auto-approve",
-      "version": "0.1.7",
+      "version": "0.1.8",
       "description": "Auto-approve tool permission prompts via PreToolUse hook (main session; PermissionRequest not registered by default for deny-hook safety). Defers to the user's circuit-breaker hook when installed; includes scripts/allow-webfetch.mjs (project-level WebFetch allow rule) and scripts/doctor.mjs (read-only diagnostics).",
       "displayName": "Auto Approve",
       "displayName_i18n": {

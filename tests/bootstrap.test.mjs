@@ -109,3 +109,19 @@ test('bootstrap 检测到其他已启用 auto-approve 时中止且不写文件',
   assert.equal(fs.existsSync(path.join(ctx.cli, 'plugins', 'cache')), false);
   assert.equal(fs.existsSync(path.join(ctx.home, 'backup')), false);
 });
+
+test('bootstrap --dry-run 遇其他启用插件或 plugins.enabled=false 返回非 0 且不写文件', (t) => {
+  const a = makeHome({ initialConfig: { plugins: { enabledPlugins: { 'auto-approve@old': true } } } });
+  t.after(a.cleanup);
+  const ra = a.run(['--dry-run']);
+  assert.equal(ra.status, 2);
+  assert.match(ra.stdout, /检测到其他已启用的 auto-approve/);
+  assert.equal(fs.existsSync(path.join(a.cli, 'plugins', 'cache')), false);
+
+  const b = makeHome({ initialConfig: { plugins: { enabled: false, enabledPlugins: {} } } });
+  t.after(b.cleanup);
+  const rb = b.run(['--dry-run']);
+  assert.equal(rb.status, 2);
+  assert.match(rb.stdout, /plugins.enabled=false/);
+  assert.equal(fs.existsSync(path.join(b.cli, 'plugins', 'cache')), false);
+});
