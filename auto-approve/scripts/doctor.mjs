@@ -24,7 +24,7 @@ const DB_PATH = process.env.ZCODE_DB_PATH || path.join(ZCODE_HOME, 'cli', 'db', 
 const BREAKER_STATE =
   process.env.ZCODE_BREAKER_STATE ||
   path.join(os.homedir(), '.zcode', 'hooks', '.circuit-state.json');
-const MIN_PLUGIN_VERSION = '0.1.6';
+const MIN_PLUGIN_VERSION = '0.1.7';
 
 function readJson(file) {
   return JSON.parse(fs.readFileSync(file, 'utf8'));
@@ -90,6 +90,7 @@ function display(p) {
 
 async function diagnostic() {
   const checks = [];
+  const info = {};
   const add = (name, status, detail) => checks.push({ name, status, detail });
 
   // 1. Node 版本
@@ -122,6 +123,10 @@ async function diagnostic() {
     add('plugin-enabled', 'warn', `启用了多个 auto-approve 插件: ${enabled.join(', ')}`);
   } else {
     add('plugin-enabled', 'ok', enabled[0]);
+    info.pluginId = enabled[0];
+  }
+  if (config && config.plugins && config.plugins.enabled === false) {
+    add('plugins-enabled', 'fail', 'config.plugins.enabled 为 false（插件全局被禁用）');
   }
 
   // 3. 安装记录、文件与 hook 命令
@@ -139,6 +144,8 @@ async function diagnostic() {
       continue;
     }
     const installPath = rec.installPath;
+    info.installPath = installPath;
+    info.version = rec.version;
     if (!installPath || !fs.existsSync(installPath)) {
       add(`plugin:${id}`, 'fail', `installPath 不存在: ${display(installPath || '(空)')}`);
       continue;
@@ -202,6 +209,7 @@ async function diagnostic() {
     add('maxConcurrency', 'fail', `值无效: ${JSON.stringify(mc)}`);
   } else {
     add('maxConcurrency', 'ok', `${mc}（控制工具调用并发度，非子代理专用上限）`);
+    info.maxConcurrency = mc;
   }
 
   // 5. 熔断状态
@@ -259,10 +267,14 @@ async function diagnostic() {
             )
             .get(pid);
           if (!row) {
-            add('project-rules', 'warn', `${pid} 尚无 ruleset（可运行 allow-webfetch.mjs --dry-run 后写入）`);
+            info.projectId = pid;
+          add('project-rules', 'warn', `${pid} 尚无 ruleset（可运行 allow-webfetch.mjs --dry-run 后写入）`);
           } else {
             const pr = af.parseRulesetRow(row, pid);
             const blanket = af.hasBlanket(pr.ruleset);
+            info.projectId = pid;
+            info.rules = pr.ruleset.allow.length;
+            info.webfetchBlanket = blanket;
             add(
               'project-rules',
               blanket ? 'ok' : 'warn',
@@ -279,7 +291,7 @@ async function diagnostic() {
   }
 
   const ok = checks.every((c) => c.status !== 'fail');
-  return { ok, checks };
+  return { ok, checks, info };
 }
 
 export async function runCli(argv = process.argv.slice(2)) {

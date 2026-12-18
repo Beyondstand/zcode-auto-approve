@@ -65,6 +65,10 @@ const required = [
   'tests/allow-webfetch.test.mjs',
   'tests/doctor.test.mjs',
   'README.md',
+  'README.en.md',
+  'docs/PROMPTS.md',
+  'docs/DEVELOPMENT.md',
+  'SECURITY.md',
   'CHANGELOG.md',
   'LICENSE',
 ];
@@ -85,6 +89,7 @@ try {
   if (!readme.includes('scripts/bootstrap.mjs'))
     errors.push('README.md 未提及 scripts/bootstrap.mjs（开箱即用安装入口）');
   if (!/开箱即用/.test(readme)) errors.push('README.md 缺少「开箱即用」提示词区块');
+  if (!readme.includes('先看风险')) errors.push('README.md 缺少首屏风险摘要（先看风险）');
 } catch {
   /* missing already reported */
 }
@@ -92,6 +97,13 @@ try {
   const changelog = fs.readFileSync(path.join(root, 'CHANGELOG.md'), 'utf8');
   if (!changelog.includes(`## v${plugin.version}`))
     errors.push(`CHANGELOG.md 缺少 ## v${plugin.version} 条目`);
+} catch {
+  /* missing already reported */
+}
+try {
+  const dev = fs.readFileSync(path.join(root, 'docs', 'DEVELOPMENT.md'), 'utf8');
+  if (!dev.includes(`v${plugin.version}`))
+    errors.push(`docs/DEVELOPMENT.md 未出现当前版本 v${plugin.version}`);
 } catch {
   /* missing already reported */
 }

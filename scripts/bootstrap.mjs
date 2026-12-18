@@ -55,6 +55,16 @@ function display(p) {
   }
 }
 
+function cmpVersion(a, b) {
+  const pa = String(a).replace(/^v/i, '').split('.').map((x) => parseInt(x, 10) || 0);
+  const pb = String(b).replace(/^v/i, '').split('.').map((x) => parseInt(x, 10) || 0);
+  for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+    const d = (pa[i] || 0) - (pb[i] || 0);
+    if (d) return d;
+  }
+  return 0;
+}
+
 function parseArgs(argv) {
   const opts = { dryRun: false };
   for (const a of argv) {
@@ -73,6 +83,8 @@ function parseArgs(argv) {
 export function runCli(argv = process.argv.slice(2)) {
   try {
     const opts = parseArgs(argv);
+    if (cmpVersion(process.versions.node, '22.13.0') < 0)
+      throw new Error(`需要 Node.js >= 22.13（当前 ${process.versions.node}）`);
     if (!fs.existsSync(CONFIG)) {
       throw new Error(
         `未找到 ZCode 配置 ${display(CONFIG)}；请先安装并至少启动一次 ZCode（或检查 ZCODE_HOME）。`,
@@ -95,19 +107,42 @@ export function runCli(argv = process.argv.slice(2)) {
     const cacheDir = path.join(PLUGINS_ROOT, 'cache', marketplaceId, plugin.name, version);
     const marketDir = path.join(PLUGINS_ROOT, 'marketplaces', marketplaceId);
     const now = new Date().toISOString();
+    const stamp = now.replace(/[:.]/g, '-');
+    const backupDir = path.join(ZCODE_HOME, 'backup', `bootstrap-${stamp}`);
+
+    // 先读配置并检查阻断条件（dry-run 也显示这些信息）
+    const configExisting = readJson(CONFIG);
+    if (!configExisting || typeof configExisting !== 'object' || Array.isArray(configExisting))
+      throw new Error('config.json 顶层不是对象，拒绝修改');
+    const enabledMap = configExisting.plugins?.enabledPlugins || {};
+    const otherEnabled = Object.keys(enabledMap).filter(
+      (k) => k.startsWith('auto-approve@') && k !== pluginId && enabledMap[k] === true,
+    );
+    const installedExisting = readJsonOr(INSTALLED, { version: 1, plugins: [] });
+    const prevRec = Array.isArray(installedExisting.plugins)
+      ? installedExisting.plugins.find(
+          (p) => p && (p.id === pluginId || (p.name === plugin.name && p.marketplace === marketplaceId)),
+        )
+      : null;
+    const currentVersion = prevRec?.version || '(未安装)';
 
     if (opts.dryRun) {
-      console.log('[dry-run] 将安装 auto-approve ' + version);
+      console.log('[dry-run] 将安装 auto-approve ' + version + '（当前已安装: ' + currentVersion + '）');
       console.log('[dry-run] 插件 ID: ' + pluginId);
       console.log('[dry-run] 缓存目录: ' + display(cacheDir));
       console.log('[dry-run] 市场目录: ' + display(marketDir));
       console.log('[dry-run] 将更新: ' + display(KNOWN) + '、' + display(INSTALLED) + '、' + display(CONFIG));
+      console.log('[dry-run] 配置备份目录: ' + display(backupDir));
+      if (otherEnabled.length)
+        console.log('[dry-run] ⚠️ 检测到其他已启用的 auto-approve 插件: ' + otherEnabled.join(', ') + '（正式运行将中止）');
       return 0;
     }
-
-    // 备份会被修改的 JSON 配置
-    const stamp = now.replace(/[:.]/g, '-');
-    const backupDir = path.join(ZCODE_HOME, 'backup', `bootstrap-${stamp}`);
+    if (otherEnabled.length)
+      throw new Error(
+        `检测到其他已启用的 auto-approve 插件: ${otherEnabled.join(', ')}；请先在 Plugin Management 禁用旧版本后重试（未做任何修改）。`,
+      );
+    if (configExisting.plugins?.enabled === false)
+      throw new Error('config.plugins.enabled 为 false（插件全局被禁用）；请先启用插件功能后重试（未做任何修改）。');
     fs.mkdirSync(backupDir, { recursive: true });
     for (const f of [CONFIG, KNOWN, INSTALLED]) {
       if (fs.existsSync(f)) fs.copyFileSync(f, path.join(backupDir, path.basename(f)));
@@ -173,9 +208,7 @@ export function runCli(argv = process.argv.slice(2)) {
     fs.writeFileSync(INSTALLED, JSON.stringify(installed, null, 2), 'utf8');
 
     // 4) config.json
-    const config = readJson(CONFIG);
-    if (!config || typeof config !== 'object' || Array.isArray(config))
-      throw new Error('config.json 顶层不是对象，拒绝修改');
+    const config = configExisting;
     if (!config.plugins || typeof config.plugins !== 'object' || Array.isArray(config.plugins))
       config.plugins = {};
     if (

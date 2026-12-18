@@ -325,3 +325,17 @@ test('--list-projects 只读列出项目与规则状态', (t) => {
   assert.match(res.stdout, /未含 WebFetch 全量放行/);
   assert.equal(ctx.read().allow.length, 1);
 });
+
+test('--restore 拒绝缺少 dbPath 字段的备份', (t) => {
+  const ctx = setup();
+  t.after(ctx.cleanup);
+  const bad = writeBackup(path.join(ctx.dir, 'no-dbpath.json'), {
+    rows: [{ scope_id: 'proj_test', existed: true, schemaVersion: 1, oldValue: '{"version":1,"allow":[]}' }],
+  });
+  for (const extra of [['--dry-run'], ['--yes']]) {
+    const res = ctx.run(['--restore', bad, ...extra]);
+    assert.equal(res.status, 1);
+    assert.match(res.stderr, /缺少 dbPath/);
+  }
+  assert.equal(ctx.read().allow.length, 1);
+});

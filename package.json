@@ -1,6 +1,6 @@
 {
   "name": "zcode-auto-approve",
-  "version": "0.1.6",
+  "version": "0.1.7",
   "private": true,
   "description": "ZCode auto-approve plugin + WebFetch blanket-rule helper + doctor",
   "license": "MIT",
