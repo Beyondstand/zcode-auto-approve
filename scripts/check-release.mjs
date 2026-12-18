@@ -60,6 +60,7 @@ const required = [
   'auto-approve/scripts/doctor.mjs',
   'scripts/bootstrap.mjs',
   'scripts/check-release.mjs',
+  'scripts/check-wording.mjs',
   'tests/bootstrap.test.mjs',
   'tests/auto-approve.test.mjs',
   'tests/allow-webfetch.test.mjs',
@@ -88,7 +89,8 @@ try {
     errors.push('README.md 未包含仓库 GitHub 链接（开箱即用提示词需要）');
   if (!readme.includes('scripts/bootstrap.mjs'))
     errors.push('README.md 未提及 scripts/bootstrap.mjs（开箱即用安装入口）');
-  if (!/开箱即用/.test(readme)) errors.push('README.md 缺少「开箱即用」提示词区块');
+  if (!/安装提示词/.test(readme)) errors.push('README.md 缺少「安装提示词」区块');
+  if (!/版本 A/.test(readme) || !/版本 B/.test(readme)) errors.push('README.md 缺少版本 A / 版本 B 双提示词');
   if (!readme.includes('先看风险')) errors.push('README.md 缺少首屏风险摘要（先看风险）');
 } catch {
   /* missing already reported */
@@ -113,4 +115,4 @@ if (errors.length) {
   for (const e of errors) console.error(' - ' + e);
   process.exit(1);
 }
-console.log(`发布校验通过: auto-approve v${plugin.version} (marketplace/package 一致；hooks 契约、必需文件与开箱即用入口齐全)`);
+console.log(`发布校验通过: auto-approve v${plugin.version} (marketplace/package 一致；hooks 契约、必需文件与安装提示词入口齐全)`);

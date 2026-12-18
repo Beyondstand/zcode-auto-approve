@@ -8,12 +8,22 @@
 - v0.1.3 Release（WebFetch 脚本）→ 插件 0.1.2
 - 自 v0.1.4 起，仓库 Release 版本与 auto-approve 插件版本保持一致
 
-## v0.1.9 · 2026-12-18 — README 顶部并列「推荐版 A / 高风险一键全装版 B」（插件 0.1.8 → 0.1.9）
+## v0.1.10 · 2026-12-18 — 文档改版：平实表述与去重（插件 0.1.9 → 0.1.10）
 
-- README 顶部改为两个提示词并排可选：**版本 A · 推荐（默认）** 只安装插件、等用户回复“可以”才执行；**版本 B · 高风险一键全装（可选）** 明确授权同时写入 WebFetch 全量放行（本条消息即授权，Agent 先只读预检，条件全满足直接安装并写入，无需二次确认；任一不满足即停，不得用 --project/--all 绕过）
+- 用户可见文档改成平实表述：删掉营销词（清单见 `scripts/check-wording.mjs`）与正文 emoji，减少箭头和重复模板句
+- 停止条件合并为两份：README 给用户的一句提醒，Agent 执行步骤保留完整清单；删除重复的「发送后」复述段
+- README 顶部两个提示词改名为「安装提示词」，提示词与 Agent 步骤统一引用「安装提示词 → Agent 执行步骤」；`docs/PROMPTS.md` 不再重复维护版本 B 提示词全文
+- 长句拆成列表（路径约定、风险说明、`--restore` 语义）；英文页修正直译、补上“作用于所有项目”与 `规则数变化` 字段
+- 新增 `scripts/check-wording.mjs`（`npm run check:wording`）：对用户可见文档检查禁用词与正文 emoji，`check:release` 一并执行
+- 独立子代理对改写后的文档做了 AI 味判定（README 7、README.en 6、SECURITY 8、PROMPTS 7、DEVELOPMENT 6），并按其意见完成修订
+- 安全事实保留：主会话放行范围、熔断器 fail-open、子代理不执行 hook、WebFetch 持久化与回退、备份与停止条件均未删减
+- 版本统一 0.1.10；doctor 最低要求保持 0.1.8
+## v0.1.9 · 2026-12-18 — README 顶部并列「推荐版 A / 高风险一次完成版 B」（插件 0.1.8 → 0.1.9）
+
+- README 顶部改为两个提示词并排可选：**版本 A · 推荐（默认）** 只安装插件、等用户回复“可以”才执行；**版本 B · 高风险一次完成（可选）** 明确授权同时写入 WebFetch 全量放行（本条消息即授权，Agent 先只读预检，条件全满足直接安装并写入，无需二次确认；任一不满足即停，不得用 --project/--all 绕过）
 - 新增两版本区别对照表：做什么 / WebFetch 是否开启 / 确认方式 / 适用场景 / 回退差异
 - Agent 执行步骤扩展为 A/B 两条路径：版本 B 在执行步骤第 4 步运行 allow-webfetch --dry-run，仅唯一匹配目录等于当前工作区根目录才写入，并汇报备份路径与 --restore；doctor 确认 info.webfetchBlanket=true；版本 A 跳过该步
-- docs/PROMPTS.md 新增 A2「版本 B：高风险一键全装提示词」并区分确认词；README.en.md 同步双版本入口；README「可选：网页全量放行」标注版本 B 已完成可跳过
+- docs/PROMPTS.md 新增 A2「版本 B：高风险一次完成提示词」并区分确认词；README.en.md 同步双版本入口；README「可选：网页全量放行」标注版本 B 已完成可跳过
 - 版本统一 0.1.9（plugin/marketplace/package）；doctor 最低要求保持 0.1.8（兼容）
 
 ## v0.1.8 · 2026-12-18 — 第二轮上手成本评分优化（插件 0.1.7 → 0.1.8）
@@ -24,9 +34,9 @@
 
 - **首屏「30 秒判断」卡**：用后果和范围描述（主会话运行命令/改文件自动同意、对所有 ZCode 项目生效、无自动刹车）；补充熔断器 fail-open（状态缺失/损坏/过期继续放行、只覆盖 Edit/Write/Bash）、**禁止场景**（不可信网页/issue/文档驱动的任务不要无人值守自动授权）、改哪些文件（3 份 JSON 备份 + cache/marketplaces 不备份）、怎么停（直接写出入口）。
 - **默认提示词再精简**（去掉路径/命令/占位符，只保留 GitHub 链接、先检查 Node/Git/config、只安装、等“可以”、有错就停、报告备份与关闭方式、提醒重启）；确认词统一为“可以”。
-- **新增 README「开箱即用 → Agent 执行步骤（只安装插件）」**：只读预检（Node/Git/config/plugins.enabled/启用条目/仓库来源与本地改动）→ 给计划等“可以” → clone/pull 与 bootstrap `--dry-run`/正式安装（冲突/⚠️/非 0 即停）→ 工作区根目录 `doctor --json`（说明 **默认未开 WebFetch/未部署熔断器时 `project-rules` 与 `breaker-state` 的 warn 属预期**）→ 固定汇报清单与立即停止条件；补充首次安装插件尚未生效需本人在场说明。
+- **新增 README「安装提示词 → Agent 执行步骤（只安装插件）」**：只读预检（Node/Git/config/plugins.enabled/启用条目/仓库来源与本地改动）→ 给计划等“可以” → clone/pull 与 bootstrap `--dry-run`/正式安装（冲突/⚠️/非 0 即停）→ 工作区根目录 `doctor --json`（说明 **默认未开 WebFetch/未部署熔断器时 `project-rules` 与 `breaker-state` 的 warn 属预期**）→ 固定汇报清单与立即停止条件；补充首次安装插件尚未生效需本人在场说明。
 - **路径约定前置**：统一 `<主目录>`、`<仓库>`（仅自动安装）、`<installPath>`（UI 安装时替换 `<仓库>/auto-approve/scripts/`）、`<目标工作区>`；命令不再依赖 `~` 展开。
-- **平台/命令说明**：明确 Windows 11 人工验证；CI 在 Ubuntu/Windows/macOS 跑脚本测试（非 GUI/端到端）；macOS ZCode 未原生验证；命令块默认 bash，Windows 推荐 Git Bash，PowerShell 不支持 `&&`/`mkdir -p`；`/usr/bin/env` 方案仅限 macOS/Linux。
+- **平台/命令说明**：明确 Windows 11 人工验证；CI 在 Ubuntu/Windows/macOS 跑脚本测试（非 GUI/GUI 实测）；macOS ZCode 未原生验证；命令块默认 bash，Windows 推荐 Git Bash，PowerShell 不支持 `&&`/`mkdir -p`；`/usr/bin/env` 方案仅限 macOS/Linux。
 - **升级与卸载细节**：卸载恢复配置须选**首次安装前最早一份** `bootstrap-*` 备份（不要用升级时的备份）；多项目 `--restore` 需分别恢复、日志命令用 `ls -lt` 选实际文件（不要把带 `*` 的引号路径原样执行）、备份中项目已删除会整体拒绝、`--all` 只处理已有 ruleset 项目；新增独立「清理旧 dev 市场 / 重复条目」完整步骤（`enabledPlugins`、`installed_plugins`、`known_marketplaces`、旧 cache/marketplace）；补充备份权限/清理命令、cache 两处完整路径、超时/doctor 检查名（`:event` 后缀、`plugins-enabled`）与版本回退说明。
 - **README 结构减重**：合并「它做什么」到 30 秒卡；手动命令行下沉到 `docs/PROMPTS.md` B；README 保留安装、可选 WebFetch、升级、停用回滚、排障与文档索引。
 - **SECURITY.md 重写**：补齐默认 bootstrap 修改范围/非事务/备份权限、熔断器 fail-open 与仅覆盖 Edit/Write/Bash、子代理 task_type 列表、WebFetch restore 全部语义、三类备份清单与密钥清理、隐私与 WAL sidecar、已知边界。
@@ -51,9 +61,9 @@
 - bootstrap 预检 Node 版本、显示当前→目标版本与冲突，冲突或 `plugins.enabled=false` 时中止不写入；doctor `--json` 增加 `info` 并检查 `plugins.enabled=false`；allow-webfetch 拒绝缺 `dbPath` 备份、支持 `ZCODE_HOME`；测试 23 → 25
 - 版本统一 0.1.7
 
-## v0.1.6 · 2026-12-18 — 开箱即用：一句话提示词 + 自动安装引导（插件 0.1.5 → 0.1.6）
+## v0.1.6 · 2026-12-18 — 安装提示词 + 自动安装引导（插件 0.1.5 → 0.1.6）
 
-- 新增 `scripts/bootstrap.mjs`（备份/幂等/`--dry-run`）、README 顶部开箱即用提示词、`tests/bootstrap.test.mjs`；测试 20 → 23；版本 0.1.6
+- 新增 `scripts/bootstrap.mjs`（备份/幂等/`--dry-run`）、README 顶部安装提示词提示词、`tests/bootstrap.test.mjs`；测试 20 → 23；版本 0.1.6
 
 ## v0.1.5 · 2026-12-18 — 第二轮 5 路审查后的修复与产品化（插件 0.1.4 → 0.1.5）
 

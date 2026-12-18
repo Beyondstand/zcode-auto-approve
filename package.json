@@ -1,6 +1,6 @@
 {
   "name": "zcode-auto-approve",
-  "version": "0.1.9",
+  "version": "0.1.10",
   "private": true,
   "description": "ZCode auto-approve plugin + WebFetch blanket-rule helper + doctor",
   "license": "MIT",
@@ -13,9 +13,10 @@
     "url": "https://github.com/Beyondstand/zcode-auto-approve/issues"
   },
   "scripts": {
-    "check": "node --check scripts/bootstrap.mjs && node --check scripts/check-release.mjs && node --check auto-approve/hooks/auto-approve.mjs && node --check auto-approve/scripts/allow-webfetch.mjs && node --check auto-approve/scripts/doctor.mjs",
-    "check:release": "node scripts/check-release.mjs",
-    "test": "node --test tests/bootstrap.test.mjs tests/auto-approve.test.mjs tests/allow-webfetch.test.mjs tests/doctor.test.mjs"
+    "check": "node --check scripts/bootstrap.mjs && node --check scripts/check-release.mjs && node --check scripts/check-wording.mjs && node --check auto-approve/hooks/auto-approve.mjs && node --check auto-approve/scripts/allow-webfetch.mjs && node --check auto-approve/scripts/doctor.mjs",
+    "check:release": "node scripts/check-release.mjs && node scripts/check-wording.mjs",
+    "test": "node --test tests/bootstrap.test.mjs tests/auto-approve.test.mjs tests/allow-webfetch.test.mjs tests/doctor.test.mjs",
+    "check:wording": "node scripts/check-wording.mjs"
   },
   "engines": {
     "node": ">=22.13"
