@@ -3,6 +3,10 @@
 Thumbs.db
 desktop.ini
 
-# 本地测试残留
+# 本地测试残留 / 依赖 / 环境
 .plugtest/
+node_modules/
+.env
+.env.*
 *.log
+*.tmp
